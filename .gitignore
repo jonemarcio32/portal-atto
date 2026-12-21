@@ -1,0 +1,40 @@
+# Dados reais e bases (nunca enviar ao repositório)
+*.geojson
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.tif
+*.tiff
+*.aux.xml
+*.gpkg
+*.qmd
+*.shp
+*.dbf
+*.shx
+*.prj
+data/
+saida_variabilidade/
+dist_dados/
+
+# Credenciais, chaves e configuração de runtime
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credentials*
+*service_account*
+gee_key.json
+web/config.runtime.js
+
+# Python / IDE / SO
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

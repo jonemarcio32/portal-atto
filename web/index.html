@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal ATTO — Agricultura Digital</title>
+  <meta name="description" content="Portal web de Agricultura Digital da ATTO Sementes: Painel de Variabilidade, RUSLE Conservacionista e Mapa com GPS.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="config.example.js"></script>
+  <script src="config.runtime.js" onerror="/* ambiente local sem runtime */"></script>
+</head>
+<body>
+  <!-- Tela de autenticação -->
+  <section id="auth-screen" class="auth-screen" aria-label="Acesso ao Portal ATTO">
+    <div class="auth-panel">
+      <div class="auth-brand">
+        <div class="brand-mark" aria-hidden="true">ATTO</div>
+        <div>
+          <h1>Portal ATTO</h1>
+          <p class="auth-subtitle">Agricultura Digital — Colheita e Conservação de Solo</p>
+        </div>
+      </div>
+
+      <p class="auth-copy">
+        Acesso restrito a usuários autorizados da equipe ATTO Sementes. Entre com sua conta Google institucional para continuar.
+      </p>
+
+      <div id="google-btn-container" class="google-btn-wrap"></div>
+      <div id="auth-message" class="notice notice-error hidden" role="alert"></div>
+
+      <div id="local-preview-box" class="local-preview hidden">
+        <p><strong>Ambiente local detectado:</strong> <code>config.runtime.js</code> ainda não foi gerado pelos GitHub Secrets.</p>
+        <button id="btn-local-enter" type="button" class="btn btn-secondary">Abrir prévia local (desenvolvimento)</button>
+      </div>
+
+      <div class="auth-footer">
+        <span>Somente leitura online · Sem armazenamento de credenciais no código</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Aplicação principal -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-inline">
+          <span class="brand-mark brand-mark-sm" aria-hidden="true">ATTO</span>
+          <div class="brand-text">
+            <strong>Portal ATTO</strong>
+            <span id="header-meta">Agricultura Digital</span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Módulos do portal">
+          <button type="button" class="nav-tab active" data-tab="variabilidade">Variabilidade</button>
+          <button type="button" class="nav-tab" data-tab="rusle">RUSLE</button>
+          <button type="button" class="nav-tab" data-tab="mapa">Mapa GPS</button>
+        </nav>
+
+        <div class="user-bar">
+          <span id="user-email" class="user-email"></span>
+          <button id="btn-logout" type="button" class="btn btn-ghost-light btn-sm">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Barra fixa de contexto de dados -->
+      <div id="data-cutoff-bar" class="cutoff-bar hidden">
+        <span id="cutoff-text">Dados carregados</span>
+        <span id="cutoff-source" class="cutoff-secondary"></span>
+      </div>
+
+      <!-- MÓDULO 1: PAINEL DE VARIABILIDADE -->
+      <section id="tab-variabilidade" class="tab-panel active" aria-labelledby="title-var">
+        <div class="panel-header">
+          <div>
+            <h2 id="title-var">Painel de Variabilidade</h2>
+            <p class="panel-subtitle">Ranking por ordem de colheita, data prevista de primeira entrada, regiões R1/R2/R3 (20 a 70 ha) e homogeneidade (NDRE).</p>
+          </div>
+          <div class="panel-actions">
+            <label class="btn btn-primary file-btn">
+              Carregar dados (JSON)
+              <input id="input-var-json" type="file" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
+
+        <div id="var-empty-state" class="empty-box">
+          <h3>Nenhum pacote de variabilidade carregado</h3>
+          <p>
+            Execute o pipeline <code>scripts/gerar_dados_variabilidade.py</code> (localmente ou via GitHub Actions) e carregue o arquivo
+            <code>variabilidade_portal.json</code> acima. Os dados não são armazenados no repositório.
+          </p>
+        </div>
+
+        <div id="var-content" class="hidden">
+          <!-- Indicadores resumidos -->
+          <div class="metrics-strip">
+            <div class="metric-item">
+              <span class="metric-label">Talhões carregados</span>
+              <strong id="m-total" class="metric-value">0</strong>
+            </div>
+            <div class="metric-item metric-accent">
+              <span class="metric-label">Entrada nos próximos 15 dias</span>
+              <strong id="m-proximos" class="metric-value">0</strong>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Área total (ha)</span>
+              <strong id="m-area" class="metric-value">0</strong>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Com imagem Sentinel-2</span>
+              <strong id="m-gee" class="metric-value">0</strong>
+            </div>
+          </div>
+
+          <!-- Filtros -->
+          <div class="filters-bar">
+            <div class="field">
+              <label for="f-busca">Buscar talhão ou fazenda</label>
+              <input id="f-busca" type="search" placeholder="Ex.: 1003, Cachoeira...">
+            </div>
+            <div class="field">
+              <label for="f-fazenda">Fazenda</label>
+              <select id="f-fazenda"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label for="f-cultivar">Cultivar</label>
+              <select id="f-cultivar"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label for="f-ordem">Ordenar por</label>
+              <select id="f-ordem">
+                <option value="entrada">Entrada prevista (mais próxima)</option>
+                <option value="ranking">Ranking de desuniformidade (1º primeiro)</option>
+                <option value="area_desc">Maior área (ha)</option>
+                <option value="fazenda">Fazenda / Talhão</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Tabela responsiva -->
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Ranking de talhões e entrada prevista">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Entrada prevista</th>
+                  <th>Fazenda / Talhão</th>
+                  <th>Cultivar / Ciclo</th>
+                  <th class="num">Área (ha)</th>
+                  <th>Regiões (20–70 ha)</th>
+                  <th>Homogeneidade (NDRE)</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="var-tbody"></tbody>
+            </table>
+          </div>
+          <p id="var-count-foot" class="table-foot"></p>
+        </div>
+      </section>
+
+      <!-- MÓDULO 2: RUSLE CONSERVACIONISTA -->
+      <section id="tab-rusle" class="tab-panel" aria-labelledby="title-rusle">
+        <div class="panel-header">
+          <div>
+            <h2 id="title-rusle">RUSLE Conservacionista</h2>
+            <p class="panel-subtitle">Modo híbrido: carregue os resultados gerados no QGIS para consultar cenários, zonas Z1–Z5, cordões, talvegues e mapas técnicos.</p>
+          </div>
+          <div class="panel-actions">
+            <label class="btn btn-primary file-btn">
+              Carregar relatório JSON
+              <input id="input-rusle-json" type="file" accept=".json,application/json" hidden>
+            </label>
+            <label class="btn btn-secondary file-btn">
+              Carregar mapas PNG
+              <input id="input-rusle-png" type="file" accept="image/png,image/jpeg" multiple hidden>
+            </label>
+          </div>
+        </div>
+
+        <div id="rusle-empty-state" class="empty-box">
+          <h3>Aguardando resultados do plugin QGIS</h3>
+          <p>
+            Suba o arquivo <code>relatorio_simulacao.json</code> gerado pelo plugin <strong>RUSLE Conservacionista v1.0.16</strong>.
+            Você também pode anexar camadas GeoJSON na aba <strong>Mapa GPS</strong> e os mapas técnicos PNG (250 DPI) para consulta rápida em campo.
+          </p>
+        </div>
+
+        <div id="rusle-content" class="hidden">
+          <div class="metrics-strip">
+            <div class="metric-item">
+              <span class="metric-label">Talhão / Fazenda</span>
+              <strong id="r-ident" class="metric-value metric-value-sm">—</strong>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Área total (ha)</span>
+              <strong id="r-area" class="metric-value">—</strong>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Sem conservação (t/ha/ano)</span>
+              <strong id="r-sem" class="metric-value">—</strong>
+            </div>
+            <div class="metric-item metric-accent">
+              <span class="metric-label">Cenário Otimizado (t/ha/ano)</span>
+              <strong id="r-otim" class="metric-value">—</strong>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="subpanel">
+              <h3>Comparação de cenários</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Cenário</th>
+                      <th class="num">RUSLE (t/ha/ano)</th>
+                      <th class="num">Vegetação (ha)</th>
+                      <th class="num">Vegetação (%)</th>
+                      <th class="num">Produção (ha)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="r-cenarios-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="subpanel">
+              <h3>Zonas de declividade (Z1–Z5)</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Zona</th>
+                      <th class="num">Área (ha)</th>
+                      <th class="num">% talhão</th>
+                      <th class="num">Decliv. média (%)</th>
+                      <th class="num">Sem cons.</th>
+                      <th class="num">Com cons.</th>
+                    </tr>
+                  </thead>
+                  <tbody id="r-zonas-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="rusle-raw-wrap" class="subpanel hidden">
+            <h3>Detalhes adicionais do relatório</h3>
+            <pre id="rusle-raw-json" class="code-box"></pre>
+          </div>
+        </div>
+
+        <div id="rusle-gallery-wrap" class="subpanel hidden">
+          <h3>Mapas técnicos anexados</h3>
+          <div id="rusle-gallery" class="gallery-grid"></div>
+        </div>
+
+        <!-- Consulta SRTM direta da web -->
+        <div class="subpanel srtm-box">
+          <h3>Consulta de elevação SRTM (sem MDT próprio)</h3>
+          <p class="panel-subtitle">
+            Quando não houver MDT próprio (referência: <code>MDT.zip</code>), consulte a altitude aproximada SRTM direto pela web para um ponto ou para a posição atual do GPS.
+          </p>
+          <div class="srtm-form">
+            <div class="field">
+              <label for="srtm-lat">Latitude</label>
+              <input id="srtm-lat" type="number" step="0.00001" placeholder="-15.12345">
+            </div>
+            <div class="field">
+              <label for="srtm-lon">Longitude</label>
+              <input id="srtm-lon" type="number" step="0.00001" placeholder="-55.12345">
+            </div>
+            <button id="btn-srtm-gps" type="button" class="btn btn-secondary">Usar GPS</button>
+            <button id="btn-srtm-query" type="button" class="btn btn-primary">Consultar SRTM</button>
+          </div>
+          <div id="srtm-result" class="notice hidden"></div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 3: MAPA INTERATIVO COM GPS -->
+      <section id="tab-mapa" class="tab-panel" aria-labelledby="title-mapa">
+        <div class="panel-header">
+          <div>
+            <h2 id="title-mapa">Mapa de Talhões e GPS</h2>
+            <p class="panel-subtitle">Visualize os limites dos talhões, camadas GeoJSON do RUSLE e acompanhe sua posição em campo pelo GPS do navegador.</p>
+          </div>
+          <div class="panel-actions">
+            <label class="btn btn-secondary file-btn">
+              Carregar GeoJSON
+              <input id="input-map-geojson" type="file" accept=".geojson,.json,application/geo+json,application/json" multiple hidden>
+            </label>
+            <button id="btn-gps-toggle" type="button" class="btn btn-primary">Ativar GPS</button>
+          </div>
+        </div>
+
+        <div id="gps-status" class="notice hidden"></div>
+        <div class="map-frame">
+          <div id="map" role="application" aria-label="Mapa interativo de talhões com GPS"></div>
+        </div>
+        <p class="table-foot">
+          Dica: no celular, autorize o acesso à localização para ver sua posição sobre o talhão. Camadas carregadas permanecem apenas na sessão do navegador.
+        </p>
+      </section>
+    </main>
+
+    <!-- Modal: Ficha do Talhão -->
+    <div id="ficha-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ficha-title">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <h3 id="ficha-title">Ficha do Talhão</h3>
+            <p id="ficha-sub" class="panel-subtitle"></p>
+          </div>
+          <button id="btn-ficha-close" type="button" class="btn btn-ghost btn-sm" aria-label="Fechar ficha">Fechar</button>
+        </div>
+
+        <div id="ficha-body" class="modal-body"></div>
+
+        <div class="modal-footer">
+          <button id="btn-ficha-pdf" type="button" class="btn btn-primary">Baixar PDF do talhão</button>
+          <button id="btn-ficha-close-2" type="button" class="btn btn-secondary">Voltar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

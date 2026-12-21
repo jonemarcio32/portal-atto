@@ -1,0 +1,83 @@
+name: Testar e publicar Portal ATTO
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências de teste
+        run: python -m pip install --upgrade pip numpy openpyxl pytest
+
+      - name: Executar testes dos cálculos reaproveitados
+        run: |
+          python -m pytest -q tests/
+          python -m pytest -q calculos/painel_variabilidade/tests/
+
+  build-and-deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Gerar config.runtime.js a partir dos GitHub Secrets
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+        run: |
+          python - <<'EOF'
+          import json, os
+
+          client_id = (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+          raw_emails = os.environ.get("ALLOWED_EMAILS") or ""
+          emails = [
+              e.strip().lower()
+              for e in raw_emails.replace(";", ",").replace("\n", ",").split(",")
+              if e.strip()
+          ]
+
+          cfg = {
+              "googleClientId": client_id,
+              "allowedEmails": emails,
+              "appTitle": "Portal ATTO — Agricultura Digital",
+              "environment": "production",
+          }
+          with open("web/config.runtime.js", "w", encoding="utf-8") as f:
+              f.write("window.ATTO_CONFIG = ")
+              json.dump(cfg, f, ensure_ascii=False, indent=2)
+              f.write(";\n")
+          print(f"config.runtime.js gerado com {len(emails)} e-mail(s) autorizado(s).")
+          EOF
+
+      - name: Enviar artefato do GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
