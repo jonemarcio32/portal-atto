@@ -9,6 +9,8 @@ window.ATTO_CONFIG = {
     // "usuario3@attosementes.com.br",
     // "usuario4@attosementes.com.br"
   ],
+  // Pasta do Google Drive com os .sqlite do painel (secret DRIVE_FOLDER_ID no GitHub; deixe vazio para só usar arquivo local).
+  driveFolderId: "",
   appTitle: "Portal ATTO — Agricultura Digital",
   environment: "local"
 };

@@ -790,3 +790,15 @@ html, body {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Painel de Variabilidade (iframe com o painel original do plugin) */
+.var-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 230px);
+  min-height: 520px;
+  border: 1px solid #d3d9e8;
+  border-radius: 8px;
+  background: #fff;
+}
+.var-frame.hidden { display: none; }

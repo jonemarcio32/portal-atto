@@ -17,19 +17,27 @@ python -m unittest discover -s tests -v
 python -m pytest -q calculos/painel_variabilidade/tests/
 ```
 
-### 2. Carregar os dados do Painel de Variabilidade (SQLite direto)
-No portal, na aba **Variabilidade**, clique em **Carregar SQLite do painel** e selecione o arquivo `.sqlite` gerado no QGIS pelo plugin `Painel de Variabilidade` (ex.: `painel_variabilidade_25-26_21-12.sqlite`):
+### 2. Painel de Variabilidade (o painel original do plugin, no navegador)
+A aba **Variabilidade** mostra o **mesmo painel do plugin do QGIS** (abas Hoje, Análises, Homogeneidade, Ficha e Regras). Não há reescrita em JavaScript: o portal roda o **código Python original do plugin** (`calculos/painel_variabilidade`, sem alterações) dentro do navegador com [Pyodide](https://pyodide.org) (versão fixa 0.26.4), sobre o SQLite da análise, aberto em **somente leitura**.
 
-- **Computador:** selecione o arquivo direto da pasta da rodada (ex.: `RODADA_21-12-26`). A leitura roda em WebAssembly (`sql.js`) em modo somente leitura, sem enviar nada para servidor e sem gravar em `localStorage`.
-- **Celular:** salve o `.sqlite` no Google Drive, OneDrive ou pasta **Downloads** do aparelho e escolha o arquivo pelo seletor do navegador. Para arquivos grandes (~150 MB), prefira fechar outras abas antes de abrir.
-- **Opção secundária (JSON):** o botão **Carregar JSON (opcional)** continua disponível caso você prefira abrir um arquivo já convertido por `scripts/sqlite_para_portal.py` ou `scripts/gerar_dados_variabilidade.py`.
+- **Do computador/celular:** botão **Carregar SQLite do painel** e escolha o `.sqlite` da rodada (ex.: `painel_variabilidade_25-26_21-12.sqlite`). Nada é enviado a servidor nem guardado no navegador.
+- **Do Drive (para os 4 usuários, sem pedir atualização):** com o secret `DRIVE_FOLDER_ID` configurado, aparece **Abrir análise mais recente (Drive)**. O portal lista a pasta, pega o `.sqlite` modificado por último e abre. Basta substituir o arquivo na pasta; quem tem acesso à pasta no Drive vê a análise nova. Usa o login Google do próprio usuário com permissão só de leitura (`drive.readonly`).
+- **O que não funciona no portal:** botões que dependem de QGIS ou Earth Engine (nova análise, recalcular, importar chuva/clima, gerar/imprimir zonas, conferir imagem). Ficam esmaecidos e mostram um aviso.
+- A primeira abertura baixa o Python do navegador (poucos segundos, depois fica em cache).
 
-### 3. Testes e conferência do leitor SQLite (Node.js)
+**Como a fidelidade é garantida:** `tests/test_painel.mjs` gera o painel no Pyodide e compara, caractere a caractere, com o gerado pelo Python normal (`scripts/gerar_painel_referencia.py`), além de abrir o painel num navegador simulado (jsdom) e conferir as 5 abas e a ausência de erros.
+
+### 3. Testes do painel e do Drive (Node.js)
 ```powershell
-npm install --no-save sql.js@1.12.0
-node --test tests/test_sqlite_loader.mjs
-node scripts/conferir_sqlite_vs_referencia.mjs
+npm install --no-save pyodide@0.26.4 jsdom
+node --test tests/test_painel.mjs tests/test_drive.mjs
 ```
+Para atualizar o plugin: troque a pasta `calculos/painel_variabilidade` pelos arquivos da nova versão (incluindo `ui/painel.html`) e rode os testes.
+
+#### Configuração do Drive (uma vez)
+1. No Google Cloud (mesmo projeto do Client ID): ativar a **Google Drive API** e, na tela de consentimento, incluir o escopo `.../auth/drive.readonly` (com 4 usuários de teste não precisa de verificação).
+2. Compartilhar a pasta do Drive com os 4 e-mails (leitor). Copiar o ID da pasta (o trecho final da URL `.../folders/<ID>`).
+3. No GitHub: *Settings → Secrets and variables → Actions → New secret* `DRIVE_FOLDER_ID` com esse ID; rodar o workflow de novo.
 
 ### 4. Consultar resultados do RUSLE (modo híbrido)
 Na aba **RUSLE**:

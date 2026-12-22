@@ -12,9 +12,6 @@
 
   const state = {
     user: null,
-    varData: null,
-    varGeomsMounted: false,
-    selectedTalhao: null,
     rusleData: null,
     map: null,
     mapLayers: [],
@@ -200,400 +197,92 @@
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
         if (tab === "mapa") {
           ensureMap();
-          syncVarGeometriesToMap();
           setTimeout(() => state.map && state.map.invalidateSize(), 150);
         }
       });
     });
   }
 
-  // ---------- Módulo 1: Painel de Variabilidade ----------
-  function populateFilterOptions(talhoes) {
-    const fazendas = [...new Set(talhoes.map((t) => t.fazenda).filter(Boolean))].sort();
-    const cultivares = [...new Set(talhoes.map((t) => t.cultivar).filter(Boolean))].sort();
-    const fill = (selId, items, labelAll) => {
-      const sel = $(selId);
-      const prev = sel.value;
-      sel.innerHTML = `<option value="">${labelAll}</option>` +
-        items.map((x) => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
-      if (items.includes(prev)) sel.value = prev;
-    };
-    fill("f-fazenda", fazendas, "Todas");
-    fill("f-cultivar", cultivares, "Todas");
-  }
+  // ---------- Módulo 1: Painel de Variabilidade (painel original do plugin, via Pyodide) ----------
+  let varFrameUrl = null;
 
-  function formatHomogeneidadeCell(h) {
-    if (!h || (h.amp_ndre === null || h.amp_ndre === undefined)) {
-      return `<div class="cell-sub">Sem imagem S2</div>`;
-    }
-    const pct = h.var_pct_ndre !== null && h.var_pct_ndre !== undefined
-      ? `<span class="pct-big">${fmtNum(h.var_pct_ndre, 1)}%</span>`
-      : `<span class="pct-big">—</span>`;
-    const cls = h.classe_ndre ? `<span class="tag">${escapeHtml(h.classe_ndre)}</span>` : "";
-    return `${pct} ${cls}<div class="cell-sub">NDRE amp: ${fmtNum(h.amp_ndre, 3)} | med: ${fmtNum(h.med_ndre, 3)}</div>`;
-  }
-
-  function renderVariabilidade() {
-    if (!state.varData || !Array.isArray(state.varData.talhoes)) return;
-    const all = state.varData.talhoes;
-    const meta = state.varData.meta || {};
-
+  function showVariabilidadeHtml(html, nomeArquivo) {
+    if (varFrameUrl) URL.revokeObjectURL(varFrameUrl);
+    varFrameUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    const frame = $("var-frame");
+    frame.src = varFrameUrl;
+    frame.classList.remove("hidden");
     $("var-empty-state").classList.add("hidden");
-    $("var-content").classList.remove("hidden");
-
-    $("data-cutoff-bar").classList.remove("hidden");
-    const execInfo = meta.execucao_criada
-      ? `Execução #${meta.execucao ?? "?"} em ${fmtDateTimeBr(meta.execucao_criada)}`
-      : (meta.gerado_em ? `Gerado em ${fmtDateTimeBr(meta.gerado_em)}` : "");
-    $("cutoff-text").textContent =
-      `Corte: ${fmtDateBr(meta.data_corte)} · ${all.length.toLocaleString("pt-BR")} talhões`;
-    $("cutoff-source").textContent =
-      [meta.plugin_origem || "Painel de Variabilidade", execInfo].filter(Boolean).join(" · ");
-
-    const probs = Array.isArray(meta.sem_poligono) ? meta.sem_poligono : [];
-    const probBox = $("var-problemas-box");
-    if (probs.length > 0) {
-      setNotice(probBox, `Atenção — talhões sem polígono / pendências: ${probs.join(" | ")}`, "warn");
-    } else {
-      setNotice(probBox, "");
+    const corte = (html.match(/"corte":"(\d{4}-\d{2}-\d{2})"/) || [])[1];
+    if (corte) {
+      $("data-cutoff-bar").classList.remove("hidden");
+      $("cutoff-text").textContent = "Análise com corte em " + fmtDateBr(corte);
+      $("cutoff-source").textContent = nomeArquivo || "";
     }
-
-    const prox15 = all.filter((t) => {
-      const d = t.entrada_prevista && t.entrada_prevista.dias_restantes;
-      return d !== null && d !== undefined && d >= -2 && d <= 15;
-    }).length;
-    const areaTotal = all.reduce((s, t) => s + (Number(t.area_ha) || 0), 0);
-    const comGee = all.filter((t) => t.homogeneidade && t.homogeneidade.amp_ndre !== null).length;
-
-    $("m-total").textContent = all.length.toLocaleString("pt-BR");
-    $("m-proximos").textContent = prox15.toLocaleString("pt-BR");
-    $("m-area").textContent = fmtNum(areaTotal, 1);
-    $("m-gee").textContent = comGee.toLocaleString("pt-BR");
-
-    const q = $("f-busca").value.trim().toLowerCase();
-    const ff = $("f-fazenda").value;
-    const fc = $("f-cultivar").value;
-    const ordem = $("f-ordem").value;
-
-    let rows = all.filter((t) => {
-      if (ff && t.fazenda !== ff) return false;
-      if (fc && t.cultivar !== fc) return false;
-      if (q) {
-        const hay = `${t.fazenda} ${t.talhao} ${t.cultivar} ${t.regiao_agronomica}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    rows.sort((a, b) => {
-      if (ordem === "ranking") {
-        const ra = (a.ranking && a.ranking.lugar) || 999999;
-        const rb = (b.ranking && b.ranking.lugar) || 999999;
-        return ra - rb;
-      }
-      if (ordem === "area_desc") {
-        return (Number(b.area_ha) || 0) - (Number(a.area_ha) || 0);
-      }
-      if (ordem === "fazenda") {
-        return `${a.fazenda}|${a.talhao}`.localeCompare(`${b.fazenda}|${b.talhao}`);
-      }
-      const da = (a.entrada_prevista && a.entrada_prevista.data) || "9999-12-31";
-      const db = (b.entrada_prevista && b.entrada_prevista.data) || "9999-12-31";
-      return da.localeCompare(db);
-    });
-
-    const limit = 250;
-    const slice = rows.slice(0, limit);
-    $("var-tbody").innerHTML = slice.map((t) => {
-      const ent = t.entrada_prevista || {};
-      const dias = ent.dias_restantes;
-      const diasTxt = dias === null || dias === undefined
-        ? ""
-        : (dias < 0 ? `${Math.abs(dias)} d atraso` : dias === 0 ? "Hoje" : `em ${dias} d`);
-      const urgent = dias !== null && dias !== undefined && dias <= 15 && dias >= -2;
-      const rk = t.ranking && t.ranking.lugar ? `${t.ranking.lugar}º / ${t.ranking.de}` : "—";
-      const regs = (t.regioes && t.regioes.itens) || [];
-      const regTags = regs.map((r) => `<span class="tag">${escapeHtml(r.codigo)}</span>`).join("");
-      const sent = t.sentinela || null;
-      const faixaTxt = ent.faixa_ini && ent.faixa_fim
-        ? `Faixa: ${fmtDateBr(ent.faixa_ini).slice(0, 5)} a ${fmtDateBr(ent.faixa_fim).slice(0, 5)}`
-        : "";
-      const sitLabel = fmtSituacao(t.situacao);
-      const sitClass = t.situacao === "na_janela" ? "tag-warn" : (t.situacao === "pronto" ? "tag-ok" : "");
-
-      return `
-        <tr>
-          <td><span class="cell-main">${escapeHtml(rk)}</span></td>
-          <td>
-            <div class="entry-date">${fmtDateBr(ent.data)}</div>
-            ${urgent ? `<span class="entry-urgent">${escapeHtml(diasTxt)}</span>` : `<div class="cell-sub">${escapeHtml(diasTxt)}</div>`}
-            ${faixaTxt ? `<div class="cell-sub">${escapeHtml(faixaTxt)}</div>` : ""}
-            <div class="cell-sub">Base: ${escapeHtml(ent.base || "—")}</div>
-          </td>
-          <td>
-            <div class="cell-main">${escapeHtml(t.fazenda || "—")}</div>
-            <div class="cell-sub">Talhão ${escapeHtml(t.talhao)}${t.propriedade ? " · " + escapeHtml(t.propriedade) : ""}</div>
-          </td>
-          <td>
-            <div>${escapeHtml(t.cultivar || "—")}</div>
-            <div class="cell-sub">Ciclo: ${escapeHtml(t.ciclo_dias || "—")} d</div>
-          </td>
-          <td class="num">${fmtNum(t.area_ha, 1)}</td>
-          <td>
-            ${t.situacao ? `<span class="tag ${sitClass}">${escapeHtml(sitLabel)}</span>` : `<span class="cell-sub">—</span>`}
-            ${sent && sent.nome ? `<div class="cell-sub"><strong>${escapeHtml(sent.nome)}:</strong> ${escapeHtml(sent.acao || "")}</div>` : ""}
-          </td>
-          <td>
-            <div>${regTags || "—"}</div>
-            <div class="cell-sub">${regs.length ? `~${fmtNum(regs[0].area_estimada_ha, 1)} ha/região` : ""}</div>
-          </td>
-          <td>${formatHomogeneidadeCell(t.homogeneidade)}</td>
-          <td>
-            <button type="button" class="btn btn-secondary btn-sm btn-open-ficha" data-chave="${escapeHtml(t.chave)}">Ficha / PDF</button>
-          </td>
-        </tr>`;
-    }).join("");
-
-    $("var-count-foot").textContent = rows.length > limit
-      ? `Mostrando ${limit} de ${rows.length} talhões filtrados. Refine os filtros para ver os demais.`
-      : `Exibindo ${rows.length} de ${all.length} talhões.`;
-
-    $("var-tbody").querySelectorAll(".btn-open-ficha").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const found = all.find((x) => x.chave === btn.dataset.chave);
-        if (found) openFicha(found);
-      });
-    });
   }
 
-  function applyVariabilidadeData(data, statusMsg) {
-    state.varData = data;
-    state.varGeomsMounted = false;
-    populateFilterOptions(data.talhoes);
-    renderVariabilidade();
-    if (statusMsg) setNotice($("var-load-status"), statusMsg, "ok");
-    // Geometria só entra no mapa quando a aba Mapa GPS estiver aberta (lazy load)
-    const mapaAtivo = $("tab-mapa").classList.contains("active");
-    if (mapaAtivo) syncVarGeometriesToMap();
-  }
-
-  function syncVarGeometriesToMap() {
-    if (state.varGeomsMounted || !state.varData || !Array.isArray(state.varData.talhoes)) return;
-    const withGeom = state.varData.talhoes.filter((t) => t.geometry);
-    if (!withGeom.length) return;
-    // Remove camada anterior de variabilidade se existir
-    state.mapLayers = state.mapLayers.filter((entry) => {
-      if (entry.name === "Talhões (Variabilidade)") {
-        try { state.map.removeLayer(entry.layer); } catch (_) { /* ignore */ }
-        return false;
+  // Entrada com Google já feita; aqui só pedimos permissão de LEITURA do Drive (token temporário, não é guardado).
+  function pedirTokenDrive() {
+    return new Promise((resolve, reject) => {
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        reject(new Error("Biblioteca de login do Google não carregada. Recarregue a página."));
+        return;
       }
-      return true;
-    });
-    const fc = {
-      type: "FeatureCollection",
-      features: withGeom.map((t) => ({
-        type: "Feature",
-        properties: {
-          talhao: t.talhao,
-          fazenda: t.fazenda,
-          area_ha: t.area_ha,
-          entrada_prevista: t.entrada_prevista && t.entrada_prevista.data,
-          situacao: fmtSituacao(t.situacao),
-          cultivar: t.cultivar,
+      const cliente = window.google.accounts.oauth2.initTokenClient({
+        client_id: CFG.googleClientId,
+        scope: window.AttoDrive.ESCOPO,
+        login_hint: state.user && state.user.email,
+        callback: (resp) => {
+          if (resp && resp.access_token) resolve(resp.access_token);
+          else reject(new Error((resp && (resp.error_description || resp.error)) || "Permissão do Drive não concedida."));
         },
-        geometry: t.geometry,
-      })),
-    };
-    addGeoJsonToMap(fc, "Talhões (Variabilidade)", "#418622");
-    state.varGeomsMounted = true;
+        error_callback: (err) => reject(new Error((err && err.message) || "Permissão do Drive não concedida.")),
+      });
+      cliente.requestAccessToken({ prompt: "" });
+    });
+  }
+
+  async function loadVariabilidadeDrive() {
+    const statusEl = $("var-load-status");
+    const btn = $("btn-var-drive");
+    try {
+      btn.disabled = true;
+      setNotice(statusEl, "Pedindo acesso de leitura ao Drive...");
+      const token = await pedirTokenDrive();
+      setNotice(statusEl, "Procurando a análise mais recente na pasta do Drive...");
+      const arq = await window.AttoDrive.maisRecente(token, CFG.driveFolderId);
+      const mb = (Number(arq.size) / 1048576).toFixed(0);
+      const arquivo = await window.AttoDrive.baixar(token, arq, {
+        onProgress: (p) => setNotice(statusEl, `Baixando ${arq.name} (${mb} MB): ${Math.round(p * 100)}%`),
+      });
+      const html = await window.AttoPainel.gerar(arquivo, { onProgress: (msg) => setNotice(statusEl, msg) });
+      showVariabilidadeHtml(html, arq.name);
+      setNotice(
+        statusEl,
+        `"${arq.name}" (atualizado no Drive em ${fmtDateBr(arq.modifiedTime)}) carregado. Nada foi enviado a servidor.`,
+        "ok"
+      );
+    } catch (err) {
+      setNotice(statusEl, "Drive: " + err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   async function loadVariabilidadeSqlite(file) {
     const statusEl = $("var-load-status");
-    if (!window.AttoSqliteLoader || typeof window.AttoSqliteLoader.lerArquivoSqlite !== "function") {
-      setNotice(statusEl, "Leitor SQLite não foi carregado corretamente. Recarregue a página.", "error");
+    if (!window.AttoPainel || typeof window.AttoPainel.gerar !== "function") {
+      setNotice(statusEl, "O motor do painel não foi carregado. Recarregue a página.", "error");
       return;
     }
     try {
       setNotice(statusEl, `Abrindo ${file.name}...`);
-      const data = await window.AttoSqliteLoader.lerArquivoSqlite(file, {
-        comGeometria: true,
-        onProgress: (msg) => setNotice(statusEl, msg),
-      });
-      applyVariabilidadeData(
-        data,
-        `SQLite "${file.name}" carregado: ${data.talhoes.length.toLocaleString("pt-BR")} talhões (${data.meta.com_imagem_gee} com imagem). Nada foi enviado a servidor.`
-      );
+      const html = await window.AttoPainel.gerar(file, { onProgress: (msg) => setNotice(statusEl, msg) });
+      showVariabilidadeHtml(html, file.name);
+      setNotice(statusEl, `"${file.name}" carregado. Nada foi enviado a servidor.`, "ok");
     } catch (err) {
-      setNotice(statusEl, "Erro ao abrir SQLite: " + err.message, "error");
+      setNotice(statusEl, "Erro ao abrir o SQLite: " + err.message, "error");
     }
-  }
-
-  function loadVariabilidadeFile(file) {
-    const statusEl = $("var-load-status");
-    setNotice(statusEl, `Lendo JSON ${file.name}...`);
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(String(reader.result));
-        if (!data || !Array.isArray(data.talhoes)) {
-          throw new Error("Formato inválido: esperado objeto com lista 'talhoes'.");
-        }
-        applyVariabilidadeData(
-          data,
-          `JSON "${file.name}" carregado: ${data.talhoes.length.toLocaleString("pt-BR")} talhões.`
-        );
-      } catch (err) {
-        setNotice(statusEl, "Erro ao ler JSON de variabilidade: " + err.message, "error");
-      }
-    };
-    reader.onerror = () => setNotice(statusEl, "Não foi possível ler o arquivo selecionado.", "error");
-    reader.readAsText(file, "utf-8");
-  }
-
-  // ---------- Ficha do Talhão & PDF ----------
-  function openFicha(t) {
-    state.selectedTalhao = t;
-    const ent = t.entrada_prevista || {};
-    const h = t.homogeneidade || {};
-    const regs = (t.regioes && t.regioes.itens) || [];
-    const sent = t.sentinela || null;
-    const avisos = Array.isArray(t.avisos) ? t.avisos : [];
-    const faixaTxt = ent.faixa_ini && ent.faixa_fim
-      ? `${fmtDateBr(ent.faixa_ini)} a ${fmtDateBr(ent.faixa_fim)}`
-      : "—";
-
-    $("ficha-title").textContent = `Talhão ${t.talhao} — ${t.fazenda || "Fazenda não informada"}`;
-    $("ficha-sub").textContent = `Safra ${t.safra || "—"} · ${t.cultivar || "Cultivar não informada"} · ${fmtNum(t.area_ha, 1)} ha`;
-
-    $("ficha-body").innerHTML = `
-      <div class="kv-grid">
-        <div class="kv-card"><span>Entrada prevista</span><strong>${fmtDateBr(ent.data)}</strong></div>
-        <div class="kv-card"><span>Faixa de entrada</span><strong>${escapeHtml(faixaTxt)}</strong></div>
-        <div class="kv-card"><span>Base / Dias restantes</span><strong>${escapeHtml(ent.base || "—")} · ${ent.dias_restantes ?? "—"} d</strong></div>
-        <div class="kv-card"><span>Situação</span><strong>${escapeHtml(fmtSituacao(t.situacao))}</strong></div>
-        <div class="kv-card"><span>Sentinela</span><strong>${sent && sent.nome ? escapeHtml(sent.nome) : "—"}</strong></div>
-        <div class="kv-card"><span>Plantio / Emergência</span><strong>${fmtDateBr(t.data_plantio)} / ${fmtDateBr(t.data_emergencia)}</strong></div>
-        <div class="kv-card"><span>Variação NDRE (%)</span><strong>${h.var_pct_ndre !== null && h.var_pct_ndre !== undefined ? fmtNum(h.var_pct_ndre, 1) + "%" : "—"}</strong></div>
-        <div class="kv-card"><span>NDRE original (amp / med)</span><strong>${h.amp_ndre !== null && h.amp_ndre !== undefined ? `${fmtNum(h.amp_ndre, 3)} / ${fmtNum(h.med_ndre, 3)}` : "Sem imagem"}</strong></div>
-        <div class="kv-card"><span>Confiança / Cobertura</span><strong>${escapeHtml(t.confianca || "—")} · ${h.pct_obs !== null && h.pct_obs !== undefined ? fmtNum(h.pct_obs, 0) + "%" : "—"}</strong></div>
-      </div>
-
-      ${sent && sent.acao ? `<div class="notice"><strong>Sentinela (${escapeHtml(sent.nome || "—")}):</strong> ${escapeHtml(sent.acao)}</div>` : ""}
-      ${ent.aviso ? `<div class="notice notice-warn">${escapeHtml(ent.aviso)}</div>` : ""}
-      ${avisos.length ? `
-        <div class="notice">
-          <strong>Avisos do cálculo:</strong>
-          <ul class="avisos-list">${avisos.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
-        </div>` : ""}
-
-      <h4 style="margin: 12px 0 6px; color: #1D405A;">Regiões de colheita sugeridas (20 a 70 ha)</h4>
-      <div class="table-wrap">
-        <table class="data-table" style="min-width: 0;">
-          <thead>
-            <tr>
-              <th>Região</th>
-              <th>Descrição</th>
-              <th class="num">Área est. (ha)</th>
-              <th>Observação</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${regs.map((r) => `
-              <tr>
-                <td><strong>${escapeHtml(r.codigo)}</strong></td>
-                <td>${escapeHtml(r.rotulo)}</td>
-                <td class="num">${fmtNum(r.area_estimada_ha, 1)}</td>
-                <td>${escapeHtml(r.aviso_area || "Dentro da faixa")}</td>
-              </tr>`).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-    $("ficha-modal").classList.remove("hidden");
-  }
-
-  function closeFicha() {
-    $("ficha-modal").classList.add("hidden");
-    state.selectedTalhao = null;
-  }
-
-  function downloadFichaPdf() {
-    const t = state.selectedTalhao;
-    if (!t) return;
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      alert("Biblioteca de PDF ainda está carregando. Tente novamente em alguns segundos.");
-      return;
-    }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a4" });
-    const ent = t.entrada_prevista || {};
-    const h = t.homogeneidade || {};
-    const regs = (t.regioes && t.regioes.itens) || [];
-
-    // Cabeçalho ATTO
-    doc.setFillColor(29, 64, 90);
-    doc.rect(0, 0, 210, 24, "F");
-    doc.setTextColor(255, 221, 0);
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("PORTAL ATTO — FICHA DE TALHAO", 14, 11);
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(9.5);
-    doc.setFont("helvetica", "normal");
-    doc.text(`Painel de Variabilidade | Safra ${t.safra || "-"}`, 14, 18);
-
-    doc.setTextColor(27, 39, 51);
-    let y = 36;
-    doc.setFontSize(13);
-    doc.setFont("helvetica", "bold");
-    doc.text(`Talhao ${t.talhao} — ${t.fazenda || "-"}`, 14, y);
-    y += 8;
-
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
-    const lines = [
-      `Cultivar: ${t.cultivar || "-"} | Ciclo: ${t.ciclo_dias || "-"} dias | Area: ${fmtNum(t.area_ha, 1)} ha`,
-      `Entrada prevista: ${fmtDateBr(ent.data)} (base: ${ent.base || "-"} | dias restantes: ${ent.dias_restantes ?? "-"})`,
-      `Faixa de entrada: ${ent.faixa_ini && ent.faixa_fim ? fmtDateBr(ent.faixa_ini) + " a " + fmtDateBr(ent.faixa_fim) : "-"} | Situacao: ${fmtSituacao(t.situacao)}`,
-      `Sentinela: ${t.sentinela && t.sentinela.nome ? t.sentinela.nome + " — " + (t.sentinela.acao || "") : "-"}`,
-      `Plantio: ${fmtDateBr(t.data_plantio)} | Emergencia: ${fmtDateBr(t.data_emergencia)}`,
-      `Homogeneidade (NDRE): ${h.var_pct_ndre !== null && h.var_pct_ndre !== undefined ? fmtNum(h.var_pct_ndre, 1) + "%" : "-"} (amp: ${h.amp_ndre !== null ? fmtNum(h.amp_ndre, 3) : "-"} | med: ${h.med_ndre !== null ? fmtNum(h.med_ndre, 3) : "-"})`,
-    ];
-    lines.forEach((ln) => {
-      doc.text(ln, 14, y);
-      y += 7;
-    });
-
-    if (ent.aviso) {
-      y += 2;
-      doc.setFontSize(9);
-      doc.setTextColor(82, 98, 112);
-      const splitAviso = doc.splitTextToSize(`Obs.: ${ent.aviso}`, 182);
-      doc.text(splitAviso, 14, y);
-      y += splitAviso.length * 5 + 3;
-    }
-
-    y += 4;
-    doc.setTextColor(29, 64, 90);
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.text("Regioes de colheita (20 a 70 ha)", 14, y);
-    y += 7;
-    doc.setFontSize(9.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(27, 39, 51);
-    regs.forEach((r) => {
-      doc.text(`${r.codigo}: ${r.rotulo} — ~${fmtNum(r.area_estimada_ha, 1)} ha ${r.aviso_area ? "(" + r.aviso_area + ")" : ""}`, 14, y);
-      y += 6;
-    });
-
-    doc.setFontSize(8);
-    doc.setTextColor(110, 120, 130);
-    doc.text("Estimativa de apoio logistico — confirmar condicoes em campo antes da entrada da colheitadeira.", 14, 286);
-
-    const slug = `${t.fazenda || "fazenda"}_${t.talhao}`.replace(/[^a-zA-Z0-9_-]+/g, "_");
-    doc.save(`ATTO_talhao_${slug}.pdf`);
   }
 
   // ---------- Módulo 2: RUSLE Conservacionista ----------
@@ -825,24 +514,13 @@
   function bindEvents() {
     $("btn-logout").addEventListener("click", logout);
 
+    if (window.AttoDrive && window.AttoDrive.pastaValida(CFG.driveFolderId)) {
+      $("btn-var-drive").classList.remove("hidden");
+      $("btn-var-drive").addEventListener("click", loadVariabilidadeDrive);
+    }
     $("input-var-sqlite").addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) loadVariabilidadeSqlite(e.target.files[0]);
       e.target.value = "";
-    });
-    $("input-var-json").addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) loadVariabilidadeFile(e.target.files[0]);
-      e.target.value = "";
-    });
-    ["f-busca", "f-fazenda", "f-cultivar", "f-ordem"].forEach((id) => {
-      $(id).addEventListener("input", renderVariabilidade);
-      $(id).addEventListener("change", renderVariabilidade);
-    });
-
-    $("btn-ficha-close").addEventListener("click", closeFicha);
-    $("btn-ficha-close-2").addEventListener("click", closeFicha);
-    $("btn-ficha-pdf").addEventListener("click", downloadFichaPdf);
-    $("ficha-modal").addEventListener("click", (e) => {
-      if (e.target === $("ficha-modal")) closeFicha();
     });
 
     $("input-rusle-json").addEventListener("change", (e) => {

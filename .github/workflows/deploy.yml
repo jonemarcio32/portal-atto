@@ -3,6 +3,7 @@ name: Testar e publicar Portal ATTO
 on:
   push:
     branches: [ main ]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -39,14 +40,15 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Instalar sql.js (somente para testes do leitor SQLite)
-        run: npm install --no-save sql.js@1.12.0
+      - name: Instalar Pyodide e jsdom (somente para os testes do painel)
+        run: npm install --no-save pyodide@0.26.4 jsdom
 
-      - name: Executar testes Node do leitor SQLite
-        run: node --test tests/test_sqlite_loader.mjs
+      - name: Testar o painel do plugin (Pyodide = Python do plugin, jsdom = navegador simulado)
+        run: node --test tests/test_painel.mjs
 
   build-and-deploy:
     needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -55,10 +57,14 @@ jobs:
       - name: Checkout do código
         uses: actions/checkout@v4
 
+      - name: Empacotar o código original do plugin para o navegador (Pyodide)
+        run: python scripts/empacotar_plugin.py
+
       - name: Gerar config.runtime.js a partir dos GitHub Secrets
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
         run: |
           python - <<'EOF'
           import json, os
@@ -74,6 +80,7 @@ jobs:
           cfg = {
               "googleClientId": client_id,
               "allowedEmails": emails,
+              "driveFolderId": (os.environ.get("DRIVE_FOLDER_ID") or "").strip(),
               "appTitle": "Portal ATTO — Agricultura Digital",
               "environment": "production",
           }
