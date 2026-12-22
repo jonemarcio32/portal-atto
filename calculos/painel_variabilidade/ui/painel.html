@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Painel de Variabilidade (prévia)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 "Segoe UI",Arial,sans-serif;background:#f3f5fa;color:#141c2e}
+header{background:#0047D6;color:#fff;padding:9px 12px}
+header b{font-size:15px}header .tag{color:#003399}header select{margin-left:6px;max-width:240px}
+.sub{color:#d9e4ff;font-size:12px}
+nav{background:#fff;border-bottom:1px solid #d3d9e8;padding:0 8px;position:sticky;top:0;z-index:6}
+.corte{float:right;margin:8px 2px 0 8px;font-size:12px;color:#003399;background:#e8f0ff;border-radius:10px;padding:2px 10px}
+.atencao{border-left:4px solid #b45309}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 10px;cursor:pointer;font:inherit;color:#445}
+nav button.on{border-bottom-color:#0047D6;color:#003399;font-weight:bold}
+main{padding:10px 12px}
+.faixa{padding:7px 12px;background:#fff1c2;border-bottom:1px solid #e3c964;color:#5c4700;font-weight:bold}
+.faixa.erro{background:#fbdcd6;border-color:#d98a7c;color:#74230f}
+.card{background:#fff;border:1px solid #d8ddeb;border-radius:6px;padding:10px 12px;margin:0 0 10px}
+.card h3{margin:0 0 6px;font-size:13px}
+.kpi{display:inline-block;vertical-align:top;min-width:128px;background:#fff;border:1px solid #d8ddeb;border-radius:6px;padding:8px 11px;margin:0 7px 8px 0;cursor:default}
+.kpi.clic{cursor:pointer}.kpi.on{border-color:#0047D6;box-shadow:0 0 0 2px #b3c9ff}
+.kpi span{display:block;font-size:11px;color:#58627a}.kpi strong{font-size:20px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{padding:5px 7px;border-bottom:1px solid #e7eaf3;text-align:left;white-space:nowrap}
+th{font-size:11px;color:#58627a;cursor:pointer;background:#f7f9fe}
+tbody tr{cursor:pointer}tbody tr:hover,tr.sel{background:#e5edff}
+.rolar{overflow:auto;border:1px solid #d8ddeb;border-radius:6px;background:#fff;margin-bottom:10px}
+.sn{font-weight:600;font-size:12px}.sn.sp{color:#b42318}.sn.sm{color:#1b6e2f}.sn.sz{color:#555}
+.entr{background:#e8f0ff}
+.tag.velha{background:#fff3cd;color:#8a5a00}
+.tag.reg_sim{background:#fde2e2;color:#8a1c1c}.tag.reg_talvez{background:#fff1cc;color:#7a5200}.tag.reg_nao{background:#dff3e3;color:#1b5e2b}
+.tag{display:inline-block;border-radius:9px;padding:0 8px;font-size:11px;background:#e8ebf3}
+.alta{background:#cfdcff}.media{background:#ffecb3}.baixa{background:#f9d0c4}.sem{background:#e2e2e2}
+.na_janela{background:#ffd59e}.prazo_encerrado{background:#e2dede}.aguardando{background:#dbe8f6}
+input,select{font:inherit;padding:3px 6px;border:1px solid #c2c9da;border-radius:4px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+.grade.peq{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}.grade .kpi{display:block;margin:0;min-width:0}.kpi small{display:block;font-size:11px;color:#58627a;margin-top:1px}
+.chip{display:inline-block;margin:0 6px 6px 0;padding:3px 11px;border:1px solid #b9c5e6;border-radius:14px;background:#fff;cursor:pointer;white-space:nowrap}
+.chip.on{background:#e3ecff;border-color:#0047D6;color:#003399;font-weight:bold}.chip input{margin:0 5px 0 0;vertical-align:-1px}
+.barra{display:inline-block;height:8px;background:#3d74e0;border-radius:2px;vertical-align:middle;margin-right:6px}
+.estadodado{display:inline-block;margin:0 8px 6px 0;font-size:12px}.estadodado.ok{color:#1d6b3a}.estadodado.falta{color:#8a4b00;font-weight:bold}
+tr.lk{cursor:pointer}tr.lk:hover td{background:#eef3ff}
+.btn{font:inherit;background:#0047D6;color:#fff;border:0;border-radius:4px;padding:6px 11px;cursor:pointer;margin:0 5px 5px 0}
+.btn.sec{background:#fff;color:#003399;border:1px solid #8fa6dd}
+.col{display:inline-block;vertical-align:top;width:49%;margin-right:1%}
+@media (max-width:760px){.col{display:block;width:100%;margin:0}}
+@media (max-width:600px){nav{display:flex;flex-wrap:wrap;padding:0 4px}nav .corte{order:-1;flex:0 0 100%;float:none;margin:5px 2px 0;text-align:center}nav button{flex:1 1 0;padding:9px 4px;font-size:14px}nav select{flex:0 0 100%;margin:4px 0 6px;max-width:none}main{padding:8px}.grade,.grade.peq{grid-template-columns:1fr 1fr}.kpi.clic{min-width:0}.rolar{-webkit-overflow-scrolling:touch}}
+.dest{font-size:17px;font-weight:bold}
+.nota{font-size:11px;color:#58627a}
+.disc{font-size:10px;color:#8a93a8;font-weight:400}
+.sn{white-space:nowrap}
+.pct{font-size:14px}
+
+svg{display:block;width:100%;max-width:860px;height:auto}svg text{font:11px "Segoe UI",Arial,sans-serif;fill:#434d63}
+.leg i{display:inline-block;width:11px;height:11px;margin:0 4px 0 10px;vertical-align:-1px}
+</style></head><body>
+<header><b>Painel de Variabilidade</b> <span class="tag">prévia de teste</span>
+<div class="sub">Analisado com dados até: <select id="selExec"></select> <span id="origem"></span></div><div class="sub" id="explica"></div></header>
+<div id="faixas"></div>
+<nav id="nav"></nav><main id="main"></main>
+<script id="dados" type="application/json">/*DADOS*/</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('dados').textContent);
+var NL=String.fromCharCode(10);
+var estado={aba:'fila',sel:D.selecionado||null,busca:'',filtro:'todos',cultivar:'',ordem:'colheita',asc:true,
+  idx:(D.meta.parametros.indice||'ndre'),fazendas:{},cormapa:'colheita'};
+var SIT={antes_emergencia:'antes da emergência',aguardando:'Aguardando',na_janela:'Na faixa ideal',prazo_encerrado:'Após a faixa ideal'};
+var CONF={alta:'alta',media:'média',baixa:'baixa',sem:'sem número'};
+var GRUPO={ok:'comparado',sem_grupo:'sem grupo comparável',sem_medida:'sem medida válida',falta_cadastro:'falta cadastro',sem_graus_dia:'sem graus-dia',sem_geometria:'sem geometria'};
+function T(){return D.talhoes;}
+function lista(){return Object.keys(T()).map(function(k){return T()[k];});}
+function esc(s){return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function num(v,c){return (v===null||v===undefined)?'—':Number(v).toFixed(c===undefined?3:c).replace('.',',');}
+function sens(m){return m&&m.sensor==='L8/9'?' <span class="chip" title="Landsat 8/9, 30 m, ajustado ao Sentinel-2">Landsat</span>':'';}
+function data(s){if(!s)return '—';var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0].slice(2);}
+function rotuloImagem(c){if(!c)return '—';var obs=(c.pct_obs===null||c.pct_obs===undefined)?'':' · '+num(c.pct_obs,0)+'% observado';
+  if(c.composicao&&c.datas&&c.datas.length)return 'composição '+c.datas.map(data).join('+')+obs;
+  return c.data?'imagem '+data(c.data)+obs:'—';}
+/* 0.21.0: variação em % = amplitude (P90−P10) ÷ mediana do mesmo índice. Só para exibir: a ordem e os cálculos seguem pela amplitude.
+   Mediana muito perto de zero (|mediana| < 0,05) torna a % instável: aí mostra só o valor original. */
+function pvar(a,m,ind){
+  /* 0.26.2: variação relativa em %. NDRE/NDVI: amplitude ÷ mediana (nula se a mediana < 0,1). NDMI: amplitude ÷ (mediana + 1), porque ele
+     vai de −1 a 1 e fica perto de zero no começo do ciclo; sem esse deslocamento a % passava de 100%. Mesma regra de core/homogeneidade.py. */
+  ind=ind||estado.idx;if(a===null||a===undefined||m===null||m===undefined)return null;
+  var b=ind==='ndmi'?m+1:m;return b<(ind==='ndmi'?0.5:0.1)?null:Math.round(a/b*1000)/10;}
+/* 0.21.1: sinal explícito (+/−) em toda variação mostrada. A % de variação em si é sempre positiva (amplitude ÷ mediana); o sinal
+   aparece na diferença, em pontos percentuais (p.p.), contra uma base escrita ao lado: atualização anterior, imagem anterior ou mediana dos vizinhos. */
+function ppTxt(d){var a=Math.abs(d)<0.05?0:d;return (a>0?'+':a<0?'−':'')+Math.abs(a).toFixed(1).replace('.',',')+' p.p.';}
+function sinalPP(d,base){if(d===null||d===undefined||!isFinite(d))return '';var a=Math.abs(d)<0.05?0:d;
+  return '<span class="sn '+(a>0?'sp':a<0?'sm':'sz')+'" title="diferença da variação relativa (%), em pontos percentuais, '+base+'">'+(a>0?'▲ ':a<0?'▼ ':'= ')+ppTxt(d)+' '+(a>0?'mais desigual':a<0?'mais uniforme':'igual')+' <span class="disc">'+base+'</span></span>';}
+function dAnt(lista,i,get){var p=get(lista[i]);if(p===null||p===undefined)return null;for(var j=i-1;j>=0;j--){var q=get(lista[j]);if(q!==null&&q!==undefined)return p-q;}return null;}
+function medianaPP(v){v=v.slice().sort(function(x,y){return x-y;});var n=v.length;return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;}
+function pvarDe(r,idx){idx=idx||estado.idx;return r&&r.cena?pvar(r.cena['amp_'+idx],r.cena[idx+'_med'],idx):null;}
+function difGrupo(r,idx){idx=idx||estado.idx;var p=pvarDe(r,idx);if(p===null||!r.grupo||r.grupo.status!=='ok')return null;var vs=[];
+  (r.grupo.vizinhos||[]).forEach(function(v){var o=T()[v.talhao];if(o&&o.cena&&o.cena.data===v.data){var q=pvarDe(o,idx);if(q!==null)vs.push(q);}});
+  return vs.length?{dif:p-medianaPP(vs),n:vs.length}:null;}
+function sinalGrupo(r,idx){var g=difGrupo(r,idx);return g?sinalPP(g.dif,'em relação à mediana dos vizinhos (n='+g.n+')'):'';}
+function vpct(a,m,ind){
+  if(a===null||a===undefined)return '<b>—</b>';
+  var p=pvar(a,m,ind);
+  return (p===null?'<b>—</b>':'<b class="pct">'+num(p,1)+'%</b>')+'<br><span class="disc" title="variação relativa = amplitude (P90−P10) ÷ '+((ind||estado.idx)==='ndmi'?'(mediana + 1)':'mediana')+'; mediana '+(m===null||m===undefined?'—':num(m))+'">amplitude '+num(a,3)+(p===null?' · % indisponível (mediana perto de zero)':'')+'</span>';
+}
+function amp(r){return r.cena?r.cena['amp_'+estado.idx]:null;}
+function pos(r){return r['pos_'+estado.idx];}
+var LUGAR={};
+function calcularLugares(){
+  /* mesma regra de core/ranking.py: 1º = maior amplitude na cena do alerta; um ranking por safra+cultura+cultivar;
+     entra qualquer situação de prazo. Conta só as fazendas mostradas; busca e perguntas não renumeram. */
+  var P=D.meta.parametros,blocos={};LUGAR={};
+  visiveis().forEach(function(r){
+    if(amp(r)===null||amp(r)===undefined)return;
+    var nomes=[r.safra,r.cultura].concat(P.ignorar_cultivar?[]:[r.cultivar]);
+    var k=nomes.map(function(n){return String(n||'').trim().toLowerCase();}).join('|');
+    (blocos[k]=blocos[k]||{nome:nomes.filter(Boolean).join(' · '),rs:[]}).rs.push(r);
+  });
+  Object.keys(blocos).forEach(function(k){
+    var rs=blocos[k].rs,g=rs.map(function(r){return r.cena.gd;}).filter(function(x){return x!==null&&x!==undefined;}).sort(function(a,b){return a-b;});
+    var n=g.length,meio=!n?null:(n%2?g[(n-1)/2]:(g[n/2-1]+g[n/2])/2),tol=P.tol_gd||100;
+    rs.forEach(function(r){
+      var v=amp(r),gd=r.cena.gd;
+      LUGAR[r.talhao]={lugar:1+rs.filter(function(o){return amp(o)>v;}).length,de:rs.length,bloco:blocos[k].nome,chave:k,
+        fora:gd===null||gd===undefined||meio===null||Math.abs(gd-meio)>tol};
+    });
+  });
+}
+var COLH={};
+var QUEDA_VERIFICAR=30; /* mesma constante de core/adiantamento.py: queda (%) do índice desde o pico que pede conferência no campo */
+var FAIXA={adiantado:'Adiantado',intermediario:'Intermediário',atrasado:'Atrasado'};
+var CORFAIXA={adiantado:'#c4472f',intermediario:'#e9b53c',atrasado:'#0047D6'};
+function dias(a,b){return Math.round((Date.parse(b)-Date.parse(a))/86400000);}
+function sinalImagem(r){
+  var campo=estado.idx+'_med';
+  var v=r.cenas.filter(function(m){return m.valida&&m[campo]!==null&&m[campo]!==undefined;});
+  if(v.length<2)return null;
+  var pico=v[0];v.forEach(function(m){if(m[campo]>pico[campo])pico=m;});
+  var ult=v[v.length-1];
+  if(pico[campo]<=0)return null;
+  return {queda:Math.floor(1000*(pico[campo]-ult[campo])/pico[campo]+0.5)/10,data:ult.data,pico:pico.data,idade:dias(ult.data,r.dados_ate||D.meta.corte)};
+}
+function calcularOrdem(){
+  /* mesma regra de core/adiantamento.py: a data manda (alerta = plantio ou emergência + ciclo − antecedência);
+     a imagem só desempata datas iguais e avisa quando discorda. Uma ordem por safra+cultura. */
+  var P=D.meta.parametros,blocos={},idadeMax=P.idade_max===undefined?35:P.idade_max;COLH={};
+  visiveis().forEach(function(r){
+    var k=[r.safra,r.cultura].map(function(n){return String(n||'').trim().toLowerCase();}).join('|');
+    (blocos[k]=blocos[k]||{nome:[r.safra,r.cultura].filter(Boolean).join(' · '),rs:[]}).rs.push(r);
+  });
+  Object.keys(blocos).forEach(function(k){
+    var rs=blocos[k].rs,s={},rec={};
+    rs.forEach(function(r){var x=sinalImagem(r);s[r.talhao]=x;if(x&&x.idade<=idadeMax)rec[r.talhao]=x;});
+    var com=rs.filter(function(r){return rec[r.talhao];}),limiar=Math.max(2,Math.ceil(com.length/3));
+    function al(r){return r.alerta_ajustado||r.calendario.referencia;}
+    function en(r){return r.entrada&&r.entrada.data?r.entrada.data:al(r);}
+    function des(r){return rec[r.talhao]?-rec[r.talhao].queda:1;}
+    /* aviso: compara com os dias que faltavam para o alerta na data da própria imagem */
+    function falta(r){return dias(rec[r.talhao].data,al(r));}
+    rs.forEach(function(r){
+      var lugar=1+rs.filter(function(o){return en(o)<en(r)||(en(o)===en(r)&&(al(o)<al(r)||(al(o)===al(r)&&des(o)<des(r))));}).length;
+      var posImg=null,diverge=null;
+      if(rec[r.talhao]){
+        posImg=1+com.filter(function(o){return rec[o.talhao].queda>rec[r.talhao].queda;}).length;
+        var posData=1+com.filter(function(o){return falta(o)<falta(r);}).length;
+        if(com.length>=3&&Math.abs(posData-posImg)>=limiar)diverge=posData>posImg?'mais':'menos';
+      }
+      var verificar=null;
+      if(rec[r.talhao]&&dias(r.dados_ate||D.meta.corte,al(r))>0){
+        if(rec[r.talhao].queda>=QUEDA_VERIFICAR)verificar='queda';else if(diverge==='mais')verificar='grupo';
+      }
+      COLH[r.talhao]={verificar:verificar,lugar:lugar,de:rs.length,faixa:rs.length>=3?['adiantado','intermediario','atrasado'][Math.floor((lugar-1)*3/rs.length)]:null,
+        alerta:al(r),entrada:en(r),calendario:r.calendario.referencia,desloc:dias(r.calendario.referencia,al(r)),ajuste:r.ajuste_gd||null,sinal:s[r.talhao],posImg:posImg,imgDe:com.length,diverge:diverge,chave:k,bloco:blocos[k].nome};
+    });
+  });
+}
+var AVISOIMG={mais:'Pela imagem este talhão está MAIS adiantado que os outros do que a data indica (o índice caiu mais).',menos:'Pela imagem este talhão está MENOS adiantado que os outros do que a data indica (o índice caiu menos).'};
+var AVISOCURTO={mais:'imagem mais adiantada que a data',menos:'imagem menos adiantada que a data'};
+function maisRecente(r){
+  /* a imagem válida mais nova até o limite; só devolve quando é diferente da usada no número */
+  var lim=r.dados_ate||D.meta.corte;
+  var v=r.cenas.filter(function(m){return m.valida&&m.data<=lim;}).sort(function(a,b){return a.data<b.data?-1:1;});
+  var u=v[v.length-1];
+  if(!u||(r.cena&&r.cena.data===u.data))return null;
+  return {data:u.data,idade:dias(u.data,lim),pct_obs:u.pct_obs,med:u[estado.idx+'_med'],amp:u['amp_'+estado.idx]};
+}
+function tileRecente(r){
+  var m=maisRecente(r);if(!m)return '';
+  var min=D.meta.parametros.min_numero;
+  return '<div class="kpi" id="imagemRecente"><span>Imagem mais recente válida</span><strong>'+data(m.data)+'</strong><span>'+estado.idx.toUpperCase()+' variação relativa '+vpct(m.amp,m.med)+' · '+num(m.pct_obs,0)+'% observado · '+m.idade+' dia(s) antes de '+data(r.dados_ate||D.meta.corte)+'</span><span>'+(min&&m.pct_obs<min?'abaixo dos '+min+'% exigidos para o número; ':'')+'entra no sinal da ordem e nos gráficos</span></div>';
+}
+function textoAjuste(co){
+  var a=co.ajuste;
+  if(!a)return ' <span class="nota">(pelo calendário; sem normal climática calculada)</span>';
+  var t=' (calendário '+data(co.calendario)+', clima da safra '+(a.deslocamento>0?'+':'')+a.deslocamento+' d'+(a.limitado?', limitado ao teto de ±'+a.teto_dias+' d; sem o teto seriam '+(a.bruto>0?'+':'')+a.bruto+' d':'')+')';
+  return t;
+}
+function notaGD(co){
+  var a=co.ajuste;if(!a)return '';
+  return '<div class="nota">Graus-dia até a data de corte: '+num(a.gd_real_corte,0)+(a.gd_normal_corte===undefined?'':' (a normal daria '+num(a.gd_normal_corte,0)+'; '+(a.gd_real_corte<a.gd_normal_corte?'abaixo da normal, atrasa':'acima da normal, adianta')+')')+'. Para o alerta o talhão precisa de '+num(a.gd_alvo,0)+' graus-dia desde a emergência (mediana de '+a.anos+' anos); isso não é para comparar com o acumulado até o corte.</div>';
+}
+function ordemColheita(r){var c=COLH[r.talhao];return c?c.chave+'|'+('00000'+c.lugar).slice(-5):null;}
+function celulaColheita(r){
+  var c=COLH[r.talhao];
+  return '<b style="font-size:15px">'+c.lugar+'º</b> de '+c.de+(c.faixa?' <span class="tag" style="background:'+CORFAIXA[c.faixa]+';color:'+(c.faixa==='intermediario'?'#222':'#fff')+'">'+FAIXA[c.faixa]+'</span>':'')+(c.verificar?'<div><span class="tag" style="background:#b45309;color:#fff">Verificar no campo</span></div>':'')+'<div class="nota">alerta: '+data(c.alerta)+(c.desloc?' ('+(c.desloc>0?'+':'')+c.desloc+' d pelo clima)':'')+'</div>';
+}
+function celulaImagem(r){
+  var c=COLH[r.talhao],s=c.sinal;
+  if(!s)return '—<div class="nota">menos de 2 imagens válidas</div>';
+  var velha=s.idade>(D.meta.parametros.idade_max===undefined?35:D.meta.parametros.idade_max);
+  return '<span style="display:inline-block;width:60px;height:8px;background:#e8ebf3;vertical-align:1px"><span style="display:block;height:8px;width:'+Math.max(0,Math.min(100,s.queda))+'%;background:#8a6d1f"></span></span> <b>'+num(s.queda,0)+'%</b><div class="nota">imagem '+data(s.data)+(velha?' (antiga: não compara)':'')+(c.diverge?' · <b>⚠ '+AVISOCURTO[c.diverge]+'</b>':'')+'</div>';
+}
+function celulaEstresse(r){
+  var e=r.estresse;
+  if(!e)return '—<div class="nota">sem cálculo</div>';
+  var a=e.a||{},b=e.b||{};
+  var qa=a.estado==='irrigado'?'irrigado':a.estado==='sem_chuva'?'sem chuva importada':a.estado==='alerta'?'chuva: alerta':a.estado==='ok'?'chuva: ok':'chuva: —';
+  var qb=b.estado==='sem_imagem'?'imagem: menos de 2 imagens':b.estado==='sem_grupo'?'imagem: sem grupo':b.estado==='alerta'?'imagem: alerta':b.estado==='ok'?'imagem: ok':'imagem: —';
+  var topo=e.nivel?'<span class="tag" style="background:'+(e.nivel==='provavel'?'#c4472f;color:#fff':'#e9b53c')+'">'+NIVEL_ESTR[e.nivel]+'</span>':'sem sinal';
+  return topo+'<div class="nota">'+qa+' · '+qb+'</div>';
+}
+function celulaClima(r){
+  var a=r.ajuste_gd;
+  if(!a)return '—<div class="nota">sem normal calculada</div>';
+  return '<b>'+(a.deslocamento>0?'+':'')+a.deslocamento+' d</b><div class="nota">'+(a.gd_normal_corte===undefined?'GD até o corte '+Math.round(a.gd_real_corte):'GD '+Math.round(a.gd_real_corte)+' × normal '+Math.round(a.gd_normal_corte)+' até o corte ('+(a.gd_real_corte-a.gd_normal_corte>=0?'+':'')+Math.round(a.gd_real_corte-a.gd_normal_corte)+')')+(a.limitado?' · limitado ao teto':'')+'</div>';
+}
+function ordemRank(r){var l=LUGAR[r.talhao];return l?l.chave+'|'+('00000'+l.lugar).slice(-5):null;}
+function celulaRank(r){
+  var l=LUGAR[r.talhao];
+  if(!l)return '—<div class="nota">sem número</div>';
+  return '<b>'+l.lugar+'º</b> de '+l.de+'<div class="nota">'+vpct(amp(r),r.cena[estado.idx+'_med'])+(sinalGrupo(r)?' '+sinalGrupo(r):'')+' · '+rotuloImagem(r.cena)+(r.cena.gd===null||r.cena.gd===undefined?'':' · '+Math.round(r.cena.gd)+' GD')+(l.fora?' · <b title="graus-dia a mais de '+(D.meta.parametros.tol_gd||100)+' do meio do ranking">⚠ fase diferente</b>':'')+'</div>';
+}
+function tag(c,txt){return '<span class="tag '+c+'">'+esc(txt)+'</span>';}
+function enviar(a,extra){
+  var m={a:a,estado:estado},k;for(k in (extra||{}))m[k]=extra[k];
+  if(window.pontePV){window.pontePV.acao(JSON.stringify(m));return true;}
+  if(D.meta.embutido){window.location.href='painelpv://acao/'+encodeURIComponent(JSON.stringify(m));return true;}
+  return false;
+}
+function cor(r){
+  if(estado.cormapa==='colheita'){var c=COLH[r.talhao];return c&&c.faixa?CORFAIXA[c.faixa]:'#c5c8d1';}
+  var p=pos(r);
+  if(!p)return '#c5c8d1';
+  if(p.pct>=75)return '#c4472f';if(p.pct>=50)return '#ee9a3a';if(p.pct>=25)return '#e9d65c';return '#0047D6';
+}
+var LEGDES='<div class="leg nota">Posição no grupo ('+'quanto mais alto, mais desuniforme que os vizinhos):<i style="background:#c4472f"></i>75% ou mais<i style="background:#ee9a3a"></i>50 a 75%<i style="background:#e9d65c"></i>25 a 50%<i style="background:#0047D6"></i>abaixo de 25%<i style="background:#c5c8d1"></i>sem comparação<br>▲/▼ = diferença da variação % contra a base escrita ao lado (em p.p.); o ranking ordena pela amplitude, por isso a ordem e o sinal podem não coincidir.</div>';
+var LEGCOL='<div class="leg nota">Ordem de colheita (terços do grupo, pela data):<i style="background:#c4472f"></i>Adiantado<i style="background:#e9b53c"></i>Intermediário<i style="background:#0047D6"></i>Atrasado<i style="background:#c5c8d1"></i>menos de 3 talhões. “Adiantado” compara com os outros; não quer dizer pronto.</div>';
+function legenda(){
+  return '<div class="nota">Cor: <select class="selCor"><option value="colheita"'+(estado.cormapa==='colheita'?' selected':'')+'>Ordem de colheita</option><option value="desuni"'+(estado.cormapa==='desuni'?' selected':'')+'>Desuniformidade</option></select></div>'+(estado.cormapa==='colheita'?LEGCOL:LEGDES);
+}
+
+var PERGUNTAS={
+ todos:['Todos',function(){return true;}],
+ heter:['Desuniformes (classe 4 ou 5)',function(r){return !!r.homogeneidade&&r.homogeneidade.classe_codigo>=4;}],
+ sent2:['Sentinela: Preparar (10 a 4 dias)',function(r){return !!r.sentinela&&r.sentinela.codigo===2;}],
+ sent3:['Sentinela: Estudar logística (3 a 1 dia)',function(r){return !!r.sentinela&&r.sentinela.codigo===3;}],
+ sent4:['Sentinela: Entrar',function(r){return !!r.sentinela&&r.sentinela.codigo===4;}],
+ sent5:['Sentinela: Risco de passar do ponto',function(r){return !!r.sentinela&&r.sentinela.codigo===5;}],
+ olhar:['Para olhar hoje',function(r){var R=D.resumo_dia;return !!R&&!!R.para_olhar[r.talhao];}],
+ semimagem:['Sem imagem recente',function(r){var R=D.resumo_dia;return !!R&&R.sem_imagem_recente.indexOf(r.talhao)>=0;}],
+ adiantados:['Adiantados para colher',function(r){var c=COLH[r.talhao];return !!c&&c.faixa==='adiantado';}],
+ verificar:['Verificar no campo (imagem indica antes da data)',function(r){var c=COLH[r.talhao];return !!c&&!!c.verificar;}],
+ estresse:['Estresse hídrico (provável ou possível)',function(r){return !!(r.estresse&&r.estresse.nivel);}],
+ clima:['Clima mudou a data do alerta',function(r){return !!r.ajuste_gd&&r.ajuste_gd.deslocamento!==0;}],
+ discorda:['Imagem discorda da data',function(r){var c=COLH[r.talhao];return !!c&&!!c.diverge;}],
+ nuvem:['Com imagem descartada (nuvem)',function(r){return r.cenas.some(function(m){return !!m.suspeita&&m.pct_obs>=D.meta.parametros.min_obs;});}],
+ janela:['Na faixa ideal',function(r){return r.situacao==='na_janela';}],
+ prox:['Limite nos próximos 7 dias',function(r){return r.dias_para_limite>=0&&r.dias_para_limite<=7;}],
+ variaveis:['Mais desuniformes que 75% dos vizinhos',function(r){var p=pos(r);return !!p&&p.pct>=75;}],
+ duvida:['Em quais não posso confiar?',function(r){return r.confianca==='baixa'||r.confianca==='sem';}],
+ semgrupo:['Sem comparação com vizinhos',function(r){return r.grupo.status!=='ok';}]
+};
+function nomesFazendas(){
+  var o={};lista().forEach(function(r){if(r.fazenda)o[r.fazenda]=1;});return Object.keys(o).sort();
+}
+function visiveis(){
+  /* várias fazendas ao mesmo tempo; nenhuma marcada = todas. Não muda número nem grupo salvo. */
+  var m=nomesFazendas().filter(function(n){return estado.fazendas[n];});
+  return m.length?lista().filter(function(r){return estado.fazendas[r.fazenda];}):lista();
+}
+function filtroFazendas(){
+  var n=nomesFazendas();if(!n.length)return '';
+  return '<div class="card" id="filtroFaz"><h3>Fazendas</h3>'+n.map(function(f){return '<label class="chip'+(estado.fazendas[f]?' on':'')+'"><input type="checkbox" data-faz="'+esc(f)+'"'+(estado.fazendas[f]?' checked':'')+'>'+esc(f)+'</label>';}).join('')+'<div class="nota">Nenhuma marcada mostra todas. Este filtro muda só o que aparece; para definir <b>com quem comparar</b>, marque as fazendas em Nova análise.</div></div>';
+}
+function filtrados(){
+  var b=estado.busca.toLowerCase();
+  return visiveis().filter(function(r){
+    return PERGUNTAS[estado.filtro][1](r)&&(!estado.cultivar||r.cultivar===estado.cultivar)&&
+      (!b||(r.talhao+' '+r.fazenda).toLowerCase().indexOf(b)>=0);
+  });
+}
+var COLS=[['colheita','Ordem de colheita',ordemColheita],['entrada','Entrada prevista',function(r){return r.entrada?r.entrada.data:null;}],['talhao','Talhão',function(r){return r.talhao;}],['queda','Imagem: queda desde o pico',function(r){var s=COLH[r.talhao].sinal;return s?s.queda:null;}],['fazenda','Fazenda',function(r){return r.fazenda;}],
+ ['cultivar','Cultivar',function(r){return r.cultivar;}],['sit','Situação',function(r){return r.situacao;}],
+ ['estresse','Estresse hídrico',function(r){var e=r.estresse;return e&&e.nivel?{provavel:2,possivel:1}[e.nivel]:0;}],
+ ['clima','Clima (graus-dia)',function(r){return r.ajuste_gd?r.ajuste_gd.deslocamento:null;}],
+ ['sent','Sentinela',function(r){return r.sentinela?r.sentinela.codigo:null;}],
+ ['previa','Início da faixa ideal',function(r){return r.calendario.previa;}],['dias','Dias p/ alerta',function(r){return r.dias_para_alerta===undefined?r.dias_para_limite:r.dias_para_alerta;}],
+ ['rank','Desuniformidade',ordemRank],['pos','Mais desuniforme que',function(r){var p=pos(r);return p?p.pct:null;}],
+ ['conf','Confiança',function(r){return {alta:3,media:2,baixa:1,sem:0}[r.confianca];}]];
+function ordenar(v){
+  var f=COLS.filter(function(c){return c[0]===estado.ordem;})[0][2];
+  return v.sort(function(a,b){
+    var x=f(a),y=f(b);
+    if(x===null&&y===null)return 0;if(x===null)return 1;if(y===null)return -1;
+    /* prazos já vencidos vão para o fim da fila */
+    if(estado.ordem==='dias'&&(x<0)!==(y<0))return x<0?1:-1;
+    var r=(typeof x==='number')?x-y:String(x).localeCompare(String(y),undefined,{numeric:true});
+    return estado.asc?r:-r;
+  });
+}
+function celulaEntrada(r){
+  var e=r.entrada;if(!e||!e.data)return '—';
+  var base=e.base==='imagem'?'pela imagem de '+data(e.imagem_data):'só pelo calendário (sem imagem boa)';
+  var vel=e.base==='imagem'&&e.dias_desde_imagem>14?' <span class="tag velha" title="Imagem base antiga (nuvem nas mais novas): estimativa menos firme">⚠ imagem de '+e.dias_desde_imagem+' dias</span>':'';
+  return '<b style="font-size:1.1em">'+data(e.data)+'</b> <span class="disc">('+quando(e.data)+')</span><div class="disc">faixa '+data(e.faixa_ini)+' a '+data(e.faixa_fim)+'</div><div class="disc">'+base+vel+'</div>';
+}
+function celulaSentinela(r){
+  var s=r.sentinela;if(!s)return '—';
+  var e=r.entrada,vel=e&&e.base==='imagem'&&e.dias_desde_imagem>14?' <span class="tag velha" title="Estado calculado com imagem antiga">⚠ img antiga</span>':'';
+  return s.codigo+' · '+esc(s.nome)+vel;
+}
+function linhasTabela(){
+  return ordenar(filtrados()).map(function(r){
+    var p=pos(r);
+    return '<tr data-t="'+esc(r.talhao)+'"'+(r.talhao===estado.sel?' class="sel"':'')+'><td class="colheita">'+celulaColheita(r)+'</td><td class="entrada entr">'+celulaEntrada(r)+'</td><td><i style="display:inline-block;width:9px;height:9px;background:'+cor(r)+'"></i> <b>'+esc(r.talhao)+'</b></td><td class="imagem">'+celulaImagem(r)+'</td><td>'+esc(r.fazenda)+'</td><td>'+esc(r.cultivar||'—')+'</td><td>'+tag(r.situacao,SIT[r.situacao])+'</td><td class="estresse">'+celulaEstresse(r)+'</td><td class="clima">'+celulaClima(r)+'</td><td>'+celulaSentinela(r)+'</td><td>'+data(r.calendario.previa)+'</td><td>'+r.dias_para_limite+'</td><td class="rank">'+celulaRank(r)+'</td><td>'+(p?p.maior_que+' de '+p.n:esc(GRUPO[r.grupo.status]))+'</td><td>'+tag(r.confianca,CONF[r.confianca])+'</td></tr>';
+  }).join('')||'<tr><td colspan="15">Nenhum talhão neste filtro.</td></tr>';
+}
+function cultivares(){
+  var o={};lista().forEach(function(r){if(r.cultivar)o[r.cultivar]=1;});return Object.keys(o).sort();
+}
+var MOTIVO={verificar_campo:'verificar no campo',imagem_diverge:'a imagem e a data de alerta discordam',estresse_provavel:'estresse hídrico provável'};
+var MOTIVOF={verificar_campo:['talhão para verificar no campo','talhões para verificar no campo'],imagem_diverge:['talhão em que a imagem e a data de alerta discordam','talhões em que a imagem e a data de alerta discordam'],estresse_provavel:['talhão com estresse hídrico provável','talhões com estresse hídrico provável']};
+function motivoTexto(m,n){var f=MOTIVOF[m];return f?n+' '+(n===1?f[0]:f[1]):n+' talhões: '+m;}
+function blocoHoje(){
+  /* resumo do dia (0.19.0): contagens feitas em core/resumo.py com números já salvos; aqui só se mostra */
+  var R=D.resumo_dia;if(!R)return '';
+  var vis={};visiveis().forEach(function(r){vis[r.talhao]=1;});
+  var ok=function(t){return vis[t];};
+  var olhar=Object.keys(R.para_olhar).filter(ok),novos=R.novos.filter(ok),saiu=R.saiu.filter(ok),sem=R.sem_imagem_recente.filter(ok),total=Object.keys(vis).length;
+  var eNovo={};novos.forEach(function(t){eNovo[t]=1;});
+  var cont={};olhar.forEach(function(t){R.para_olhar[t].forEach(function(m){cont[m]=(cont[m]||0)+1;});});
+  olhar.sort(function(a,b){
+    var x=R.para_olhar[a].indexOf('verificar_campo')>=0?0:1,y=R.para_olhar[b].indexOf('verificar_campo')>=0?0:1;
+    if(x!==y)return x-y;
+    var u=(COLH[a]||{entrada:'9999'}).entrada,v=(COLH[b]||{entrada:'9999'}).entrada;
+    return u<v?-1:u>v?1:(a<b?-1:1);
+  });
+  var ant=R.tem_anterior?'cálculo de '+data(R.anterior_corte):null;
+  function tile(f,rot,val,peq){return '<div class="kpi clic'+(estado.filtro===f?' on':'')+'" data-f="'+f+'" data-k="'+f+'"><span>'+rot+'</span><strong>'+val+'</strong><small>'+peq+'</small></div>';}
+  var h='<div class="card" id="resumoDia"><h3>Hoje, com dados até '+data(D.meta.corte)+': '+(olhar.length?olhar.length+(olhar.length===1?' talhão para olhar':' talhões para olhar'):'nenhum talhão pede atenção')+'</h3>';
+  h+='<div class="grade peq">'+tile('olhar','Para olhar hoje',olhar.length,'de '+total+' talhões')+
+    '<div class="kpi" data-k="novos"><span>Novos</span><strong>'+(ant?novos.length:'—')+'</strong><small>'+(ant?'não marcados no '+ant:'sem cálculo anterior')+'</small></div>'+
+    '<div class="kpi" data-k="saiu"><span>Saíram</span><strong>'+(ant?saiu.length:'—')+'</strong><small>'+(ant?'marcados no '+ant+' e hoje não':'sem cálculo anterior')+'</small></div>'+
+    tile('semimagem','Sem imagem recente',sem.length,'nenhuma imagem válida em '+R.janela_recente+' dias')+'</div>';
+  if(olhar.length){
+    h+='<div class="nota" id="motivosHoje">Por quê: '+Object.keys(cont).map(function(m){return motivoTexto(m,cont[m]);}).join(' · ')+'. Um talhão pode estar em mais de um motivo.</div>';
+    var n=10;
+    h+='<div class="rolar"><table><tr><th>Talhão</th><th>Entrada prevista</th><th>Alerta</th><th>Por que olhar</th></tr>'+olhar.slice(0,n).map(function(t){
+      var r=T()[t],c=COLH[t]||{},ha=haDe(r);
+      return '<tr class="lk" data-t="'+esc(t)+'"><td style="white-space:normal"><b>'+esc(t)+'</b>'+(eNovo[t]?' '+tag('media','novo'):'')+'<br><span class="nota">'+esc((r.fazenda||'').replace(/^FAZENDA /i,''))+(ha===null?'':' · '+num(ha,0)+' ha')+'</span></td><td class="entr">'+entradaTxt(r)+'</td><td>'+(c.alerta?data(c.alerta)+'<br><span class="nota">'+quando(c.alerta)+'</span>':'—')+'</td><td style="white-space:normal">'+R.para_olhar[t].map(function(m){return MOTIVO[m]||m;}).join('<br>')+'</td></tr>';
+    }).join('')+'</table></div>'+(olhar.length>n?'<div class="nota">Mais '+(olhar.length-n)+'. O botão “Para olhar hoje” acima filtra a Fila de alertas com todos.</div>':'');
+  }
+  var hz=R.horizonte;
+  h+='<div class="nota">'+(hz===null||hz===undefined?'':'Só talhões com entrada prevista em até <b>'+hz+' dias</b> (ou já vencida) a partir de '+data(D.meta.corte)+'; os mais distantes não pedem olhar hoje (vale também para “Sem imagem recente”). ')+'</div>';
+  h+='<div class="nota">Entram aqui: <b>verificar no campo</b>, <b>imagem e data de alerta que discordam</b> e <b>estresse hídrico provável</b>, pelo índice do cálculo ('+R.indice.toUpperCase()+'). Proposta ainda não validada no campo; não muda nenhum número, ordem ou data.</div></div>';
+  return h;
+}
+function blocoFraseData(r){
+  var f=(D.frases||{})[r.talhao];if(!f)return '';
+  return '<div class="card'+(f.atencao?' atencao':'')+'" id="fraseData"><h3>O que puxa a data</h3><div>'+esc(f.texto)+'</div>'+(f.vizinhos?'<div id="posViz"><b>Entre os vizinhos:</b> '+esc(f.vizinhos.texto)+'</div>':'')+'<div class="nota">Resumo, em palavras, do que o cálculo já mostrou'+(D.resumo_dia?' (índice do cálculo: '+D.resumo_dia.indice.toUpperCase()+')':'')+'. Não muda número, ordem nem data.</div></div>';
+}
+function blocoComoVimos(r){
+  var v=(D.vimos||{})[r.talhao];if(!v)return '';
+  var u=v.ultima;
+  return '<div class="card" id="comoVimos"><h3>Como vimos o talhão</h3><div class="grade peq">'+
+    '<div class="kpi"><span>Imagens válidas</span><strong>'+v.validas+'</strong><small>nos últimos '+v.janela+' dias</small></div>'+
+    '<div class="kpi"><span>Última imagem válida</span><strong>'+(u?data(u.data):'—')+'</strong><small>'+(u?(u.idade===0?'no próprio dia':'há '+u.idade+' dia'+(u.idade===1?'':'s'))+(u.pct_obs===null||u.pct_obs===undefined?'':' · '+num(u.pct_obs,0)+'% visto'):'nenhuma')+'</small></div>'+
+    '<div class="kpi"><span>Retiradas</span><strong>'+v.retiradas+'</strong><small>por regra de qualidade</small></div>'+
+    '<div class="kpi"><span>Pouco observadas</span><strong>'+v.pouco_observadas+'</strong><small>não serviram</small></div></div>'+
+    '<div>'+esc(v.texto)+'</div></div>';
+}
+function telaFila(){
+  var h=filtroFazendas()+blocoHoje()+'<p><button class="btn sec" data-aba="mapa" id="btnMapa">Ver no mapa</button></p><div>';
+  Object.keys(PERGUNTAS).forEach(function(k){
+    h+='<div class="kpi clic'+(estado.filtro===k?' on':'')+'" data-f="'+k+'"><span>'+PERGUNTAS[k][0]+'</span><strong>'+visiveis().filter(PERGUNTAS[k][1]).length+'</strong></div>';
+  });
+  h+='</div><p><input id="busca" placeholder="Buscar talhão ou fazenda" value="'+esc(estado.busca)+'"> <select id="selCult"><option value="">Todas as cultivares</option>'+cultivares().map(function(c){return '<option'+(c===estado.cultivar?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></p>';
+  h+='<div class="nota" id="notaColheita"><b>Ordem de colheita:</b> 1º = mais adiantado. <b>A data manda</b>: alerta = '+(D.meta.parametros.ciclo_desde==='emergencia'?'emergência':'plantio')+' + ciclo − '+D.meta.parametros.antecedencia+' dias. O alerta é ajustado pelo clima da safra: graus-dia da safra contra a normal de 10 a 20 anos do talhão, no máximo ±10% do ciclo (precisa do botão <i>Calcular graus-dia pela normal</i>). A imagem só desempata datas iguais e avisa quando discorda; ela não muda datas. <b>Imagem: queda desde o pico</b> = quanto o '+estado.idx.toUpperCase()+' mediano do talhão já caiu desde o seu maior valor (quanto mais caiu, mais sinal de maturação; doença ou falta de água também derrubam). Uma ordem por safra e cultura, entre as fazendas mostradas.</div>';
+  h+='<div class="nota" id="notaClima"><b>Estresse hídrico:</b> provável = chuva e imagem apontam; possível = só um aponta (sem chuva importada, no máximo possível). A linha cinza mostra o que cada fonte disse. <b>Clima (graus-dia):</b> quantos dias o clima da safra moveu a data do alerta (+ atrasa, − adianta), com os graus-dia da safra contra a normal do talhão até o mesmo dia (abaixo da normal atrasa, acima adianta). Os dois entram no CSV.</div>';
+  h+='<div class="nota" id="notaRank"><b>Desuniformidade:</b> outra pergunta, não diz quem colher primeiro. 1º = amplitude '+estado.idx.toUpperCase()+' mais alta na imagem do alerta, por safra, cultura'+(D.meta.parametros.ignorar_cultivar?'':' e cultivar')+'. “⚠ fase diferente” = graus-dia distantes dos demais: compare com cuidado.</div>';
+  h+='<div class="rolar"><table><thead><tr>'+COLS.map(function(c){return '<th data-o="'+c[0]+'">'+c[1]+(estado.ordem===c[0]?(estado.asc?' ▲':' ▼'):'')+'</th>';}).join('')+'</tr></thead><tbody id="corpo">'+linhasTabela()+'</tbody></table></div>'+legenda();
+  return h;
+}
+
+function aneis(t){return (D.poligonos||{})[t]||[];}
+function mapa(ids,destaque,viz,altura){
+  var xs=[],ys=[];
+  ids.forEach(function(t){aneis(t).forEach(function(a){a.forEach(function(p){xs.push(p[0]);ys.push(p[1]);});});});
+  if(!xs.length)return '<p class="nota">Sem geometria para desenhar.</p>';
+  function mm(v){var a=v[0],b=v[0];v.forEach(function(x){if(x<a)a=x;if(x>b)b=x;});return [a,b];}
+  var X=mm(xs),Y=mm(ys),k=Math.cos((Y[0]+Y[1])/2*Math.PI/180);
+  var W=640,H=altura||430,s=Math.min((W-20)/(((X[1]-X[0])*k)||1e-6),(H-20)/((Y[1]-Y[0])||1e-6));
+  var ox=(W-(X[1]-X[0])*k*s)/2,oy=(H-(Y[1]-Y[0])*s)/2;
+  var h='<svg viewBox="0 0 '+W+' '+H+'">';
+  ids.forEach(function(t){
+    var r=T()[t];if(!r)return;
+    var d=aneis(t).map(function(a){return 'M'+a.map(function(p){return (ox+(p[0]-X[0])*k*s).toFixed(1)+' '+(oy+(Y[1]-p[1])*s).toFixed(1);}).join('L')+'Z';}).join('');
+    var eh=t===destaque,v=viz&&viz[t];
+    h+='<path data-t="'+esc(t)+'" d="'+d+'" fill="'+cor(r)+'" stroke="'+(eh?'#000':(v?'#1b4f9c':'#fff'))+'" stroke-width="'+(eh?3:(v?2:1))+'" style="cursor:pointer"><title>Talhão '+esc(t)+' — '+(pos(r)?'mais variável que '+pos(r).maior_que+' de '+pos(r).n:GRUPO[r.grupo.status])+'</title></path>';
+    var a0=aneis(t)[0];
+    if(a0&&ids.length<=60){var cx=0,cy=0;a0.forEach(function(p){cx+=p[0];cy+=p[1];});cx/=a0.length;cy/=a0.length;
+      h+='<text x="'+(ox+(cx-X[0])*k*s).toFixed(1)+'" y="'+(oy+(Y[1]-cy)*s+4).toFixed(1)+'" text-anchor="middle" style="pointer-events:none;fill:#111">'+esc(t)+'</text>';}
+  });
+  return h+'</svg>';
+}
+function telaMapa(){
+  var ids=filtrados().map(function(r){return r.talhao;});
+  return '<p><button class="btn sec" data-aba="fila" id="btnHoje">← Hoje</button></p>'+filtroFazendas()+'<div class="card"><h3>Mapa dos talhões ('+ids.length+') — filtro: '+PERGUNTAS[estado.filtro][0]+'</h3>'+mapa(ids,estado.sel,null,470)+legenda()+'<p class="nota">Clique em um talhão para abrir a ficha; no QGIS o mapa principal também aproxima nele.</p></div>';
+}
+
+function escala(v,a,b){return function(x){return a+(x-v[0])/((v[1]-v[0])||1)*(b-a);};}
+function faixaDeVizinhos(r,col){
+  function tem(v){return v!==null&&v!==undefined;}
+  function porGD(a,b){return a[0]-b[0];}
+  var viz=r.curva_vizinhos.map(function(v){return {t:v.talhao,f:v.fazenda,p:v.pontos.filter(function(p){return tem(p[col]);}).map(function(p){return [p[0],p[col]];}).sort(porGD)};}).filter(function(v){return v.p.length;});
+  var faixa=[],legenda;
+  if(viz.length===1){
+    faixa=viz[0].p.map(function(p){return [p[0],p[1],null,null,1];});
+    legenda='vizinho: talhão '+viz[0].t+(viz[0].f?' ('+viz[0].f+')':'')+' — só 1 vizinho';
+  }else{
+    var blocos={};
+    viz.forEach(function(v){
+      var porBloco={};
+      v.p.forEach(function(p){var b=Math.floor(p[0]/100);(porBloco[b]=porBloco[b]||[]).push(p[1]);});
+      Object.keys(porBloco).forEach(function(b){var a=porBloco[b];(blocos[b]=blocos[b]||[]).push(a.reduce(function(s,x){return s+x;},0)/a.length);});
+    });
+    faixa=Object.keys(blocos).map(Number).sort(function(a,b){return a-b;}).map(function(b){
+      var a=blocos[b],m=a.reduce(function(s,x){return s+x;},0)/a.length;
+      if(a.length<2)return [b*100+50,m,null,null,1];
+      var dp=Math.sqrt(a.reduce(function(s,x){return s+(x-m)*(x-m);},0)/(a.length-1));
+      return [b*100+50,m,m-dp,m+dp,a.length];});
+    legenda='média de '+viz.length+' vizinhos (faixa de ± 1 desvio onde há 2 ou mais no trecho)';
+  }
+  return {viz:viz,faixa:faixa,legenda:legenda};
+}
+var COR_ZONA=['#1b9e77','#7570b3','#e7298a','#66a61e','#a6761d'];
+function curvaZonas(r,ind){
+  var z=(D.plano_zonas||{})[r.talhao],ca=z&&z.curvas_abs;
+  if(!ca)return '';
+  var k=ind==='ndmi'?1:2,pos=ind==='ndmi'?6:7,NOME=ind.toUpperCase();
+  var cen=r.cenas.filter(function(m){return m.gd!==null&&m.gd!==undefined;}).map(function(m){return [Date.parse(m.data),m.gd];}).sort(function(a,b){return a[0]-b[0];});
+  function gdDe(d){
+    var t=Date.parse(d),i;
+    if(cen.length<2||t<cen[0][0]||t>cen[cen.length-1][0])return null;
+    for(i=1;i<cen.length;i++){if(t<=cen[i][0]){var a=cen[i-1],b=cen[i];return b[0]===a[0]?b[1]:a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);}}
+    return null;
+  }
+  function serie(rows){return rows.filter(function(x){return x[k]!==null&&x[k]!==undefined&&gdDe(x[0])!==null;}).map(function(x){return [gdDe(x[0]),x[k],x[3],x[0]];});}
+  var ref=serie(ca.todas||[]),zs=Object.keys(ca).filter(function(c){return c!=='todas';}).sort(function(a,b){return a-b;}).map(function(c){return {c:c,p:serie(ca[c])};}).filter(function(a){return a.p.length;});
+  if(!zs.length)return '';
+  var fv=faixaDeVizinhos(r,pos),faixa=fv.faixa;
+  var gx=[],gy=[];
+  zs.forEach(function(a){a.p.forEach(function(p){gx.push(p[0]);gy.push(p[1]);});});
+  ref.forEach(function(p){gx.push(p[0]);gy.push(p[1]);});
+  faixa.forEach(function(p){gx.push(p[0]);gy.push(p[1]);if(p[3]!==null){gy.push(p[2]);gy.push(p[3]);}});
+  var x0=Math.min.apply(null,gx),x1=Math.max.apply(null,gx),y0=Math.min.apply(null,gy),y1=Math.max.apply(null,gy),mg=(y1-y0)*0.08||0.05;
+  var x=escala([x0,x1],45,625),y=escala([y0-mg,y1+mg],190,12),h='<svg viewBox="0 0 640 225">',i;
+  for(i=0;i<=4;i++){var v=y0-mg+(y1-y0+2*mg)*i/4;h+='<line x1="45" x2="625" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e6e9f2"/><text x="40" y="'+(y(v)+4)+'" text-anchor="end">'+num(v,2)+'</text>';}
+  for(i=0;i<=4;i++){var g=x0+(x1-x0)*i/4;h+='<text x="'+x(g)+'" y="207" text-anchor="middle">'+Math.round(g)+'</text>';}
+  h+='<text x="335" y="222" text-anchor="middle">graus-dia desde a emergência</text>';
+  var trechos=[],atual=[];
+  faixa.concat([[0,0,null]]).forEach(function(p){if(p[2]!==null){atual.push(p);}else{if(atual.length>1)trechos.push(atual);atual=[];}});
+  trechos.forEach(function(t){h+='<polygon class="faixaviz" fill="#f6b45c" opacity="0.4" points="'+t.map(function(p){return x(p[0])+','+y(p[3]);}).concat(t.slice().reverse().map(function(p){return x(p[0])+','+y(p[2]);})).join(' ')+'"/>';});
+  if(faixa.length>1)h+='<polyline class="linhaviz" fill="none" stroke="#d96c00" stroke-width="1.6" stroke-dasharray="4 3" points="'+faixa.map(function(p){return x(p[0])+','+y(p[1]);}).join(' ')+'"/>';
+  if(ref.length)h+='<polyline class="linhatalhao" fill="none" stroke="#0047D6" stroke-width="3" points="'+ref.map(function(p){return x(p[0])+','+y(p[1]);}).join(' ')+'"/>';
+  zs.forEach(function(a,j){
+    var cor=COR_ZONA[j%COR_ZONA.length];
+    h+='<polyline class="linhazona" fill="none" stroke="'+cor+'" stroke-width="2" points="'+a.p.map(function(p){return x(p[0])+','+y(p[1]);}).join(' ')+'"/>';
+    a.p.forEach(function(p){h+='<circle cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="2.6" fill="'+(p[2]==='S2'?cor:'#fff')+'" stroke="'+cor+'"><title>R'+a.c+' · '+data(p[3])+' · '+num(p[1],3)+(p[2]==='S2'?'':' · Landsat ajustado')+'</title></circle>';});
+  });
+  var leg=zs.map(function(a,j){var zz=(z.zonas||[]).filter(function(q){return String(q.classe)===a.c;})[0];
+    return '<i style="background:'+COR_ZONA[j%COR_ZONA.length]+'"></i>'+esc(zz&&zz.rotulo?zz.rotulo:'R'+a.c)+(zz?' ('+num(zz.area_ha,0)+' ha)':'');}).join('')+
+    '<i style="background:#0047D6"></i>média do talhão<i style="background:#d96c00"></i>'+(faixa.length?'vizinhos: média e faixa de ± 1 desvio':'vizinhos: sem dados para este índice (faça uma Nova análise)');
+  return '<div class="card" id="curvaZonas_'+ind+'"><h3>'+NOME+' por zona × média do talhão × vizinhos</h3>'+h+'</svg><div class="leg nota">'+leg+'</div><div class="nota">Ponto vazado = Landsat ajustado ao Sentinel-2 (só NDMI). Cada zona e a média do talhão usam a mesma área medida.</div></div>';
+}
+function curva(r,col,titulo){
+  /* col = posição no ponto do vizinho: 1 EVI2 mediano, 2 amplitude do índice principal, 5 mediana do índice principal.
+     Com 1 vizinho: linha dele. Com mais: média por blocos de 100 graus-dia; faixa de 1 desvio onde há 2 ou mais. */
+  var CAMPO={1:'evi2_med',2:'amp_'+D.meta.parametros.indice,5:D.meta.parametros.indice+'_med'};
+  function tem(v){return v!==null&&v!==undefined;}
+  function porGD(a,b){return a[0]-b[0];}
+  var meus=r.cenas.filter(function(m){return m.valida&&m.gd!==null;}).map(function(m){return [m.gd,m[CAMPO[col]]];}).filter(function(p){return tem(p[1]);}).sort(porGD);
+  if(!meus.length)return '<div class="card"><h3>'+titulo+'</h3><p class="nota">'+(col===5&&r.curva_vizinhos.length&&r.curva_vizinhos[0].pontos.length&&r.curva_vizinhos[0].pontos[0].length<6?'Cálculo antigo, sem a mediana dos vizinhos: faça uma Nova análise.':'Sem cenas válidas com graus-dia.')+'</p></div>';
+  /* imagens retiradas pelas regras de queda (não por pouca cobertura): aparecem como ponto vazado, com o motivo */
+  var desc=r.cenas.filter(function(m){return !m.valida&&m.suspeita&&m.gd!==null&&tem(m[CAMPO[col]]);}).map(function(m){return [m.gd,m[CAMPO[col]],m.suspeita];}).sort(porGD);
+  var fv=faixaDeVizinhos(r,col),viz=fv.viz,faixa=fv.faixa,legenda=fv.legenda;
+  var gx=meus.concat(desc).map(function(p){return p[0];}).concat(faixa.map(function(p){return p[0];}));
+  var gy=meus.concat(desc).map(function(p){return p[1];});
+  faixa.forEach(function(p){gy.push(p[1]);if(p[3]!==null){gy.push(p[3]);}});
+  var x=escala([Math.min.apply(null,gx),Math.max.apply(null,gx)],45,625);
+  var topo=Math.max.apply(null,gy)*1.1||1,y=escala([0,topo],190,12);
+  function yy(v){return y(Math.max(0,v));}
+  var h='<svg viewBox="0 0 640 225">',i;
+  for(i=0;i<=4;i++){var v=topo*i/4;h+='<line x1="45" x2="625" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e6e9f2"/><text x="40" y="'+(y(v)+4)+'" text-anchor="end">'+num(v,topo<0.3?3:2)+'</text>';}
+  for(i=0;i<=4;i++){var g=Math.min.apply(null,gx)+(Math.max.apply(null,gx)-Math.min.apply(null,gx))*i/4;h+='<text x="'+x(g)+'" y="207" text-anchor="middle">'+Math.round(g)+'</text>';}
+  h+='<text x="335" y="222" text-anchor="middle">graus-dia desde a emergência</text>';
+  /* faixa só em trechos seguidos com 2 ou mais vizinhos */
+  var trechos=[],atual=[];
+  faixa.concat([[0,0,null]]).forEach(function(p){if(p[2]!==null){atual.push(p);}else{if(atual.length>1)trechos.push(atual);atual=[];}});
+  trechos.forEach(function(t){h+='<polygon class="faixaviz" fill="#f6b45c" opacity="0.4" points="'+t.map(function(p){return x(p[0])+','+yy(p[3]);}).concat(t.slice().reverse().map(function(p){return x(p[0])+','+yy(p[2]);})).join(' ')+'"/>';});
+  if(faixa.length>1)h+='<polyline class="linhaviz" fill="none" stroke="#d96c00" stroke-width="1.8" stroke-dasharray="4 3" points="'+faixa.map(function(p){return x(p[0])+','+yy(p[1]);}).join(' ')+'"/>';
+  faixa.forEach(function(p){h+='<circle class="pontoviz" cx="'+x(p[0])+'" cy="'+yy(p[1])+'" r="2.8" fill="#d96c00"><title>'+Math.round(p[0])+' GD: '+num(p[1])+' ('+p[4]+' vizinho(s))</title></circle>';});
+  h+='<polyline fill="none" stroke="#0047D6" stroke-width="2.5" points="'+meus.map(function(p){return x(p[0])+','+y(p[1]);}).join(' ')+'"/>';
+  meus.forEach(function(p){h+='<circle cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="3.5" fill="#0047D6"><title>'+Math.round(p[0])+' GD: '+num(p[1])+'</title></circle>';});
+  desc.forEach(function(p){h+='<circle class="pontodescartada" cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="4" fill="#fff" stroke="#c4472f" stroke-width="2"><title>'+Math.round(p[0])+' GD: '+num(p[1])+' — descartada: '+esc(p[2])+'</title></circle>';});
+  return '<div class="card"><h3>'+titulo+'</h3>'+h+'</svg><div class="leg nota"><i style="background:#0047D6"></i>este talhão'+(desc.length?'<i style="background:#fff;border:2px solid #c4472f;width:7px;height:7px;border-radius:50%"></i>imagem descartada (passe o mouse para ver o motivo; não entra no número)':'')+(viz.length?'<i style="background:#d96c00"></i>'+esc(legenda):' · sem vizinhos comparáveis')+'</div></div>';
+}
+function alcance(r){return r.grupo.modo==='fazendas'?'nas fazendas marcadas, sem limite de distância':'raio '+r.grupo.raio+' km';}
+function barras(r){
+  var k='amp_'+estado.idx;
+  if(r.grupo.status!=='ok')return '<p class="nota">'+GRUPO[r.grupo.status]+(r.grupo.falta?': '+r.grupo.falta.join(', '):'')+(r.grupo.status==='sem_grupo'?' — '+r.grupo.vizinhos.length+' vizinho(s), '+alcance(r):'')+'. A comparação não é exibida.</p>';
+  var v=r.grupo.vizinhos.map(function(a){return {t:a.talhao,v:a[k],i:a};});v.push({t:r.talhao,v:amp(r),eu:true});
+  v.sort(function(a,b){return b.v-a.v;});
+  var max=v[0].v||1,h='<svg viewBox="0 0 640 '+(v.length*17+6)+'">';
+  v.forEach(function(a,i){
+    var w=Math.max(1,a.v/max*340);
+    h+='<g data-t="'+esc(a.t)+'" style="cursor:pointer"><text x="78" y="'+(i*17+14)+'" text-anchor="end"'+(a.eu?' style="font-weight:bold"':'')+'>'+esc(a.t)+'</text><rect x="86" y="'+(i*17+4)+'" width="'+w+'" height="13" fill="'+(a.eu?'#0047D6':'#b7bdc9')+'"/><text x="'+(92+w)+'" y="'+(i*17+14)+'">'+num(a.v)+(a.i?' · '+num(a.i.dist_km,1)+' km'+(a.i.fazenda?' · '+esc(String(a.i.fazenda).slice(0,18)):''):'')+'</text></g>';
+  });
+  return h+'</svg>';
+}
+function linhaTempo(r){
+  var c=r.calendario,corte=D.meta.corte;
+  var marcos=[['Emergência'+(c.emergencia_origem==='estimada'?' (estimada)':''),c.emergencia],['Início da faixa ideal',c.previa],['Limite normal (ciclo − '+(D.meta.parametros.antecedencia===undefined?15:D.meta.parametros.antecedencia)+')',c.referencia],['Último dia usado',c.limite_dados],['Fim do ciclo',c.fim_ciclo]];
+  if(c.janela_ini)marcos.splice(1,0,['Início da janela de imagens',c.janela_ini]);
+  return marcos.map(function(m){return '<div class="kpi"><span>'+m[0]+'</span><b>'+data(m[1])+'</b></div>';}).join('')+'<div class="kpi on"><span>Dados considerados até</span><b>'+data(r.dados_ate||corte)+'</b></div>';
+}
+function telaFicha(){
+  var r=T()[estado.sel];
+  if(!r)return '<div class="card">Escolha um talhão na Fila ou no Mapa.</div>';
+  var p=pos(r),c=r.cena,viz={};
+  r.grupo.vizinhos.forEach(function(v){viz[v.talhao]=1;});
+  var h='<div class="card"><div class="dest">Talhão '+esc(r.talhao)+' '+tag(r.situacao,SIT[r.situacao])+' '+tag(r.confianca,'confiança '+CONF[r.confianca])+'</div><div class="nota">'+esc([r.fazenda,r.safra,r.cultura,r.cultivar].filter(Boolean).join(' · '))+' · ciclo '+r.ciclo+' dias · '+(r.dias_para_limite>=0?'em '+data(D.meta.corte)+', faltavam '+r.dias_para_limite+' dia(s) para o limite normal':'em '+data(D.meta.corte)+', o limite normal tinha vencido havia '+(-r.dias_para_limite)+' dia(s)')+'</div></div>';
+  h+=blocoFraseData(r);
+  h+='<div class="grade peq">'+linhaTempo(r)+'</div>';
+  h+='<div class="grade"><div class="kpi"><span>NDRE · variação relativa (P90−P10 ÷ mediana)</span><strong>'+vpct(c&&c.amp_ndre,c&&c.ndre_med,'ndre')+(sinalGrupo(r,'ndre')?'<br>'+sinalGrupo(r,'ndre'):'')+'</strong></div><div class="kpi"><span>NDMI · variação relativa (P90−P10 ÷ mediana)</span><strong>'+vpct(c&&c.amp_ndmi,c&&c.ndmi_med,'ndmi')+(sinalGrupo(r,'ndmi')?'<br>'+sinalGrupo(r,'ndmi'):'')+'</strong></div><div class="kpi"><span>Mais desuniforme que ('+estado.idx.toUpperCase()+')</span><strong>'+(p?p.maior_que+' de '+p.n:'—')+'</strong><span>'+(p?alcance(r):GRUPO[r.grupo.status])+'</span></div><div class="kpi"><span>'+(c&&c.composicao?'Número por composição':'Imagem usada no número')+'</span><strong>'+(c?(c.composicao?c.composicao.usadas.length+' imagens':data(c.data)+sens(c)):'—')+'</strong><span>'+(c?(c.composicao?c.datas.map(data).join(', ')+' · '+num(c.pct_obs,0)+'% observado':num(c.pct_obs,0)+'% observado · '+c.idade+' dia(s) antes de '+data(r.dados_ate||D.meta.corte)):'')+'</span></div>'+tileRecente(r)+'<div class="kpi"><span>Graus-dia na data da imagem</span><strong>'+num(c&&c.gd,0)+'</strong><span>até '+data(r.dados_ate||D.meta.corte)+': '+num(r.gd_corte,0)+(r.gd_corte_estimados?' ('+r.gd_corte_estimados+' dia(s) estimados)':'')+'</span></div></div>';
+  h+=blocoComoVimos(r);
+  var co=COLH[r.talhao];
+  h+=cartaoFase(r);
+  h+=cartaoLiberacao(r);
+  h+=cartaoPreliminares(r);
+  h+=cartaoImagensVazias(r);
+  if(r.sentinela){var se=r.sentinela;h+='<div class="card" id="sentinelaFicha"><h3>Sentinela: '+se.codigo+' de 5 — '+esc(se.nome)+(se.confiavel?'':' <span class="nota">(sem imagem útil: só calendário)</span>')+'</h3>'+esc(se.acao)+'<div class="nota">1 Acompanhar (mais de 10 dias) · 2 Preparar (10 a 4) · 3 Estudar logística (3 a 1) · 4 Entrar · 5 Risco de passar do ponto (passou da faixa). Alerta e apoio à decisão: confirme no campo.</div></div>';}
+  if(r.historico_entrada&&r.historico_entrada.length){var hi=r.historico_entrada;h+='<div class="card" id="historicoEntradaFicha"><h3>Como a estimativa da entrada mudou</h3><table class="tab"><tr><th>Imagem</th><th>Estimativa</th><th>Faixa</th><th>Mudou</th><th>Por quê</th></tr>'+hi.map(function(x){return '<tr><td>'+data(x.imagem_data)+' '+esc(x.imagem_sensor)+'</td><td><b>'+data(x.estimativa)+'</b></td><td>'+data(x.faixa_ini)+' a '+data(x.faixa_fim)+'</td><td>'+(x.mudou_dias===null?'—':(x.mudou_dias>0?'+':'')+x.mudou_dias+' d')+'</td><td>'+esc(x.motivo)+'</td></tr>';}).join('')+'</table><div class="nota">Cada linha é a estimativa que o painel daria naquele dia, usando só as imagens até ali.</div></div>';}
+  if(r.entrada){var en=r.entrada;h+='<div class="card" id="entradaFicha"><h3>Primeira entrada estimada: <b>'+data(en.data)+'</b> <span class="nota">(faixa '+data(en.faixa_ini)+' a '+data(en.faixa_fim)+', '+(en.dias_restantes>=0?'faltam '+en.dias_restantes+' dia(s)':'já passou há '+(-en.dias_restantes)+' dia(s)')+')</span></h3>'+(en.base==='imagem'?'Pela imagem de '+data(en.imagem_data)+' ('+esc(en.imagem_sensor)+', há '+en.dias_desde_imagem+' dia(s)). Imagem mais recente = faixa mais estreita.':'Sem imagem útil: só o calendário da cultivar (faixa larga).')+(en.aviso?'<br><b>⚠ '+esc(en.aviso)+'</b>':'')+'<div class="nota">Modelo treinado em 6 regiões e 2 safras (515 talhões), testado fora do treino. Perto da entrada (até 5 dias) o erro médio foi ~1,6 dia; a 6–10 dias, ~1,8; mais longe, 3,2 dias ou mais. Não substitui a avaliação de campo.</div></div>';}
+  if(co){var sg=co.sinal;h+='<div class="card" id="colheitaFicha"><h3>Ordem de colheita: '+co.lugar+'º de '+co.de+(co.faixa?' — '+FAIXA[co.faixa]:'')+'</h3>Entrada prevista <b>'+data(co.entrada)+'</b> (ordem). Alerta pelo calendário em <b>'+data(co.alerta)+'</b>'+textoAjuste(co)+'.'+(notaGD(co)||'<br>')+(sg?'Pela imagem: o '+estado.idx.toUpperCase()+' mediano caiu <b>'+num(sg.queda,0)+'%</b> entre o pico ('+data(sg.pico)+') e '+data(sg.data)+(co.posImg?' — '+co.posImg+'º de '+co.imgDe+' em queda':' (imagem antiga: não compara)')+'.':'Pela imagem: menos de 2 imagens válidas.')+(co.verificar?'<br><b>Verificar no campo:</b> '+(co.verificar==='queda'?'o '+estado.idx.toUpperCase()+' já caiu '+num(sg.queda,0)+'% desde o pico (a partir de '+QUEDA_VERIFICAR+'% pedimos conferência)':'a imagem põe este talhão bem à frente dos outros, mais do que a data põe')+' e o alerta é só em '+data(co.alerta)+'. Pode estar pronto antes do previsto: confira no campo (umidade do grão, estádio) antes de decidir. A ordem continua pela data.':'')+(co.diverge?'<br><b>⚠ '+AVISOIMG[co.diverge]+'</b> A ordem continua pela data. Vale conferir este talhão no campo.':'')+'<div class="nota">'+esc(co.bloco)+'. Não substitui a avaliação de campo.</div></div>';}
+  if(LUGAR[r.talhao])h+='<div class="card" id="lugarFicha">Desuniformidade: <b>'+LUGAR[r.talhao].lugar+'º de '+LUGAR[r.talhao].de+'</b> (1º = mais desuniforme · '+esc(LUGAR[r.talhao].bloco)+')'+(LUGAR[r.talhao].fora?' · ⚠ fase diferente das demais':'')+'</div>';
+  var dl=r.grupo.depois_do_limite;
+  if(dl&&dl.length)h+='<div class="card" id="depoisLimite">Fora da comparação deste talhão: '+esc(dl.join(', '))+'. Só têm imagem na mesma fase <b>depois de '+data(r.dados_ate)+'</b>, o limite deste talhão (regra: nada posterior entra). Eles continuam na coluna Desuniformidade da fila.</div>';
+  h+=cartaoHomogeneidade(r);
+  h+=cartaoComposicao(r);
+  h+=cartaoEstresse(r);
+  if(r.avisos.length)h+='<div class="card"><h3>Avisos</h3>'+r.avisos.map(esc).join('<br>')+'</div>';
+  h+='<p><button class="btn" data-a="selecionar">Aproximar no mapa do QGIS</button><button class="btn sec" data-a="conferir">Gerar mapa da cena e conferir</button> <button class="btn sec" data-a="imprimir_zonas" data-e="talhao"'+(podeImprimir(r.talhao)?'':' disabled title="Habilita depois de gerar as zonas"')+'>Imprimir mapa de zonas</button>'+(podeImprimir(r.talhao)?'':' <span class="nota">(habilita depois de gerar as zonas)</span>')+'</p>';
+  var cf=(D.conferencias||{})[r.talhao];
+  var zg=cf&&cf.zonas;
+  if(zg)h+='<div class="card"><h3>Zonas: '+tag(zg.situacao==='geradas'?'alta':'baixa',zg.situacao.replace('_',' '))+'</h3>'+(zg.motivo?esc(zg.motivo)+'<br>':'')+(zg.janela?'Janela '+data(zg.janela.START)+' a '+data(zg.janela.END)+' · busca de '+zg.janela.BUFB+' dia(s) antes e '+zg.janela.BUFA+' depois · último dia permitido '+data(zg.janela.ultima_data)+'<br>Embedding: '+(zg.embedding?'ano '+zg.embedding+', usado só se o cálculo achar coerência':'não oferecido ao cálculo')+(zg.pasta?'<br>Pasta: '+esc(zg.pasta):''):'')+(zg.resumo?(function(z){var o=z.origem,c=z.confianca;return '<br><b>Confiança das zonas: '+tag(c.nivel==='alta'?'alta':(c.nivel==='media'?'media':'baixa'),{alta:'Alta',media:'Média',baixa:'Baixa'}[c.nivel]||'Indeterminada')+'</b>'+(c.pct_fora_optico!==null?' · radar + embedding + sem classe = '+num(c.pct_fora_optico,1)+'% da área (Baixa acima de '+c.limite+'%)':'')+((c.motivos||[]).length?'<br>Por que não é Alta: '+esc(c.motivos.join('; ')):'')+'<br>Origem dos pixels: óptico '+num(o.optico,1)+'% · óptico de outra data '+num(o.optico_outra_data,1)+'% · radar '+num(o.radar,1)+'% · embedding '+num(o.embedding,1)+'% · sem classe '+num(o.sem_classe,1)+'%'+'<br>Imagens usadas: '+(z.imagens_usadas.length?esc(z.imagens_usadas.join(', ')):'nenhuma')+(z.imagens_fora.length?'<br>Imagens de fora: '+z.imagens_fora.map(function(x){return esc(x.imagem)+' ('+esc(x.motivo)+')';}).join('; '):'');})(zg.resumo):'')+'<div class="nota">As zonas podem compor várias imagens; a conferência do número usa uma só.</div></div>';
+  if(cf&&cf.situacao==='sem_cena')h+='<div class="card"><h3>Conferência: sem número</h3>Nenhuma imagem da janela chegou à cobertura mínima, então não há número nem mapa para conferir. As zonas foram geradas mesmo assim, com a imagem de maior cobertura; veja a confiança nelas.</div>';
+  else if(cf)h+='<div class="card"><h3>Conferência: '+(cf.situacao==='confere'?tag('alta','confere'):tag('baixa',cf.situacao==='diverge'?'diverge':'sem comparação'))+'</h3>'+Object.keys(cf.itens).map(function(k){var i=cf.itens[k];return k.replace('amp_','').toUpperCase()+': salvo '+num(i.salvo,4)+' · mapa '+num(i.mapa,4)+' · diferença '+num(i.diferenca,4);}).join('<br>')+(cf.pixels?'<br>Pixels: cálculo salvo '+cf.pixels.salvo+' · mapa '+cf.pixels.mapa:'')+'<div class="nota">Tolerância '+num(cf.tolerancia,3)+'. O valor salvo não é alterado.</div></div>';
+  var z=(D.zonas||{})[r.talhao];
+  if(z)h+='<div class="card"><h3>Regiões (camada informada)</h3>'+z.map(function(a){return 'Região R'+esc(a.classe)+': <b>'+num(a.area_ha,1)+' ha</b>';}).join(' · ')+'<div class="nota">Regiões relativas dentro do talhão (R1 = mais adiantada). Podem ser de data diferente do corte.</div></div>';
+  h+='<div class="col"><div class="card"><h3>Vizinhos no mapa (contorno azul)</h3>'+mapa([r.talhao].concat(Object.keys(viz)),r.talhao,viz,360)+'</div></div><div class="col"><div class="card"><h3>Amplitude '+estado.idx.toUpperCase()+' no grupo (fase equivalente)</h3>'+barras(r)+'</div></div>';
+  h+=curvaZonas(r,'ndmi')+curvaZonas(r,'ndre');
+  h+=curva(r,2,'Evolução da variação (amplitude) '+D.meta.parametros.indice.toUpperCase()+' × vizinhos');
+  h+=curva(r,5,'Curva do '+D.meta.parametros.indice.toUpperCase()+' mediano × vizinhos (o índice que manda na ordem)');
+  h+=curva(r,1,'Curva de vegetação (EVI2 mediano) × vizinhos');
+  h+='<div class="nota" id="notaEVI2">O EVI2 acompanha o NDVI (correlação 0,96 nas 193 imagens do teste de 02/12/26) e satura menos em lavoura densa; por isso os gráficos de NDVI saíram da ficha. O NDVI continua no CSV de índices por data e nas regras que descartam imagem.</div>';
+  var hist=(D.historico||{})[r.talhao]||[];
+  hist=hist.filter(function(a){return a.corte<=D.meta.corte;});
+  var hs=hist.slice().sort(function(a,b){return a.corte<b.corte?-1:1;});
+  h+='<div class="card"><h3>O que se sabia em cada atualização ('+((hist[0]||{}).indice||'').toUpperCase()+')</h3><table><tr><th>Dados até</th><th>Imagem</th><th>Variação (%)</th><th>Mais desuniforme que</th><th>Confiança</th></tr>'+hist.map(function(a){var sg=sinalPP(dAnt(hs,hs.indexOf(a),function(x){return pvar(x.amp,x.med);}),'em relação à atualização anterior');return '<tr><td>'+data(a.corte)+'</td><td>'+data(a.cena)+'</td><td>'+vpct(a.amp,a.med)+(sg?'<br>'+sg:'')+'</td><td>'+(a.pos?a.pos.maior_que+' de '+a.pos.n:GRUPO[a.grupo])+'</td><td>'+CONF[a.confianca]+'</td></tr>';}).join('')+'</table></div>';
+  var cs=r.cenas.slice().sort(function(x,y){return x.data<y.data?-1:1;});
+  h+='<div class="card"><h3>Imagens consideradas (até '+data(r.dados_ate||D.meta.corte)+')</h3><div class="rolar"><table><tr><th>Data da imagem</th><th>Dias após emerg.</th><th>GD</th><th>% observado</th><th>Variação NDRE (%)</th><th>Variação NDMI (%)</th><th>Serve?</th>'+(D.meta.recalculavel?'<th>Âncora do mapa</th>':'')+'</tr>'+r.cenas.map(function(m){var ci=cs.indexOf(m),sgN=sinalPP(dAnt(cs,ci,function(x){return x.valida?pvar(x.amp_ndre,x.ndre_med,'ndre'):null;}),'em relação à imagem válida anterior'),sgM=sinalPP(dAnt(cs,ci,function(x){return x.valida?pvar(x.amp_ndmi,x.ndmi_med,'ndmi'):null;}),'em relação à imagem válida anterior');return '<tr><td>'+data(m.data)+sens(m)+(c&&c.data===m.data?' ★':'')+'</td><td>'+m.dae+'</td><td>'+num(m.gd,0)+'</td><td>'+num(m.pct_obs,0)+'</td><td>'+vpct(m.amp_ndre,m.ndre_med,'ndre')+(sgN?'<br>'+sgN:'')+'</td><td>'+vpct(m.amp_ndmi,m.ndmi_med,'ndmi')+(sgM?'<br>'+sgM:'')+'</td><td>'+serve(m,r.talhao)+'</td>'+(D.meta.recalculavel?'<td>'+botaoAncora(m,r,c)+'</td>':'')+'</tr>';}).join('')+'</table></div>'+botaoManter(r)+notaAncora(r)+'</div>';
+  h+=validacoesDoTalhao(r);
+  h+=comparacao(r);
+  return h;
+}
+
+function botaoManter(r){
+  var n=((estado.manter||{})[r.talhao]||[]).length,tot=0,k;
+  for(k in (estado.manter||{}))tot+=estado.manter[k].length;
+  if(!D.meta.recalculavel||!tot)return '';
+  return '<p><button class="btn" data-a="recalcular">Recalcular com as '+tot+' imagem(ns) marcada(s)</button> <span class="nota">Gera um novo cálculo; o atual continua guardado. Depois, rode de novo “Gerar mapa da cena e conferir”.</span></p>';
+}
+function validacoesDoTalhao(r){
+  var v=(D.validacoes||[]).filter(function(x){return x.talhao===r.talhao;});
+  if(!v.length)return '';
+  return '<div class="card" id="validacoes"><h3>Validações manuais neste cálculo</h3>'+v.map(function(x){return 'Imagem de '+data(x.data_imagem)+' mantida no cálculo em '+esc(String(x.criado).replace('T',' '))+(x.observacao?' — '+esc(x.observacao):'');}).join('<br>')+'</div>';
+}
+function botaoAncora(m,r,c){
+  /* escolher outra imagem como âncora do mapa e das zonas (0.19.1): só Sentinel-2 que serve; o número salvo não muda */
+  var cf=(D.conferencias||{})[r.talhao],atual=(cf&&cf.ancora_escolhida)||(c&&c.data);
+  if(m.sensor==='L8/9'||!m.valida)return '<span class="nota">—</span>';
+  if(m.data===atual)return '<span class="nota">✓ âncora do último mapa</span>';
+  return '<button class="btn sec" data-a="conferir" data-d="'+esc(m.data)+'">Usar como âncora</button>';
+}
+function notaAncora(r){
+  return '<div class="nota" id="notaAncora"><b>Âncora do mapa:</b> por padrão é a imagem do número (★). “Usar como âncora” gera o mapa da cena e as zonas com a imagem escolhida, em arquivos e camadas separados, para você comparar as duas situações e decidir no campo. <b>Não muda o número, a ordem nem a data de colheita.</b> Só Sentinel-2 que serve. O painel mostra os resultados do último mapa gerado.</div>';
+}
+function serve(m,t){
+  var larga='<span style="display:inline-block;min-width:260px;white-space:normal">';
+  if(m.mantida)return larga+'sim — <b>mantida por validação manual</b></span>';
+  if(m.suspeita){
+    var marcada=((estado.manter||{})[t]||[]).indexOf(m.data)>=0;
+    return larga+'<b>NÃO — retirada:</b> '+esc(m.suspeita)+(D.meta.recalculavel?'<br><label><input type="checkbox" data-manter="'+esc(m.data)+'"'+(marcada?' checked':'')+'> manter no cálculo (depois de eu verificar a imagem)</label>':'')+'</span>';
+  }
+  if(!m.valida&&m.sensor==='L8/9')return larga+(m.ajustada?(m.so_queda?'não entra no número (sem NDRE); só ajuda a ver queda de NDVI':'não (pouco observada)'):'não: sem imagem do Sentinel-2 a até 3 dias para ajustar')+'</span>';
+  if(!m.valida)return 'não (pouco observada)';
+  if(m.alerta_img)return larga+'sim <b>⚠</b> '+esc(m.alerta_img)+'</span>';
+  return 'sim';
+}
+function mediana(a){
+  var o=a.slice().sort(function(x,y){return x-y;});
+  return o.length?(o[Math.floor((o.length-1)/2)]+o[Math.ceil((o.length-1)/2)])/2:null;
+}
+function comparacao(r){
+  /* NDVI, NDRE e NDMI lado a lado, só para comparar. Não entra no número, ranking ou zonas. */
+  var usada=r.cena?r.cena.data:null;
+  var h='<div class="card" id="compIdx"><h3>NDVI, NDRE e NDMI — só comparação</h3><div class="nota">Mesmas datas e mesmos pixels. O NDVI não entra no número, no ranking nem nas zonas. As escalas são diferentes: um número maior em um índice não quer dizer que ele seja melhor. Para escolher, é preciso teste histórico e conferência no campo.</div>';
+  if(!r.cenas.length)return h+'<p class="nota">Sem medidas.</p></div>';
+  h+='<div class="rolar"><table><tr><th>Data</th><th>% observado</th><th>Variação NDVI (%)</th><th>Variação NDRE (%)</th><th>Variação NDMI (%)</th><th>Mediana NDVI</th><th>Mediana NDRE</th><th>Mediana NDMI</th><th>Uso</th></tr>';
+  var cs2=r.cenas.slice().sort(function(x,y){return x.data<y.data?-1:1;});
+  function sg2(m,ind){return sinalPP(dAnt(cs2,cs2.indexOf(m),function(x){return x.valida?pvar(x['amp_'+ind],x[ind+'_med'],ind):null;}),'em relação à imagem válida anterior');}
+  function com2(m,ind){var t=sg2(m,ind);return vpct(m['amp_'+ind],m[ind+'_med'],ind)+(t?'<br>'+t:'');}
+  r.cenas.forEach(function(m){
+    h+='<tr><td>'+data(m.data)+sens(m)+'</td><td>'+num(m.pct_obs,0)+'</td><td>'+com2(m,'ndvi')+'</td><td>'+com2(m,'ndre')+'</td><td>'+com2(m,'ndmi')+'</td><td>'+num(m.ndvi_med)+'</td><td>'+num(m.ndre_med)+'</td><td>'+num(m.ndmi_med)+'</td><td>'+(m.suspeita?'descartada: suspeita':(m.data===usada?'cena do número':(m.valida?'':'pouco observada')))+'</td></tr>';
+  });
+  return h+'</table></div></div>';
+}
+function origemClima(o){
+  if(!o)return '';
+  var n={rad:'radiação',umid:'umidade',vento:'vento'},p=[];
+  Object.keys(n).forEach(function(k){var x=o[k];if(x)p.push(n[k]+': '+x.medido+' medidos, '+x.interpolado+' interpolados, '+x.estimado+' estimados');});
+  return ' ('+p.join('; ')+' — dias)';
+}
+var NIVEL_ESTR={provavel:'provável',possivel:'possível'};
+var ESTADO_HOMOG={calibracao:'em calibração',ativa:'ativa',sem_classificacao:'sem classificação',sem_numero:'sem número'};
+var FASE_COR={acumulando:'#1b6e2f',plato:'#555',inicio_queda:'#b45309',maturando:'#b42318',sem_dado:'#888'};
+function cartaoFase(r){
+  var f=(D.fase||{})[r.talhao];if(!f)return '';
+  return '<div class="card" id="faseLavoura"><h3>Fase da lavoura <span class="nota">(pela mediana do NDRE ao longo do tempo)</span></h3><div class="dest" style="color:'+(FASE_COR[f.codigo]||'#333')+'"><b>'+esc(f.nome)+'</b></div><div>'+esc(f.texto)+'</div>'+
+    '<div class="nota">Não confundir com a amplitude (P90−P10), que mede o quanto o talhão é desigual por dentro numa mesma imagem e não diz se a lavoura está crescendo ou secando. Limiares provisórios (queda de 3% = começando, 8% = maturando), ainda não validados em campo.</div></div>';
+}
+function cartaoLiberacao(r){
+  var l=(D.liberacao||{})[r.talhao];if(!l||l.liberada)return '';
+  return '<div class="card" id="regioesAguardar" style="border-left:4px solid #b42318"><h3>Regiões de colheita: ainda não indicam maturação</h3><div>'+esc(l.texto)+'</div><div class="nota">As regiões podem ser geradas e impressas mesmo assim; o PDF sai com este aviso. Regra provisória, não validada em campo.</div></div>';
+}
+function cartaoImagensVazias(r){
+  var v=r.imagens_vazias||[];if(!v.length)return '';
+  return '<div class="card" id="imagensVazias"><details><summary><b>Imagens que existem mas não entraram ('+v.length+')</b> <span class="nota">(toque para ver)</span></summary><div class="nota">O satélite passou, mas nenhum pixel limpo do talhão ficou depois do filtro de nuvem e sombra. Não entram no cálculo.</div><table><thead><tr><th>Data</th><th>Satélite</th><th>Observado</th><th>Motivo</th></tr></thead><tbody>'+
+    v.map(function(x){return '<tr><td>'+data(x.data)+'</td><td>'+esc(x.sensor)+'</td><td>0%</td><td>'+esc(x.motivo)+'</td></tr>';}).join('')+'</tbody></table></details></div>';
+}
+function cartaoPreliminares(r){
+  var v=r.preliminares||[];if(!v.length)return '';
+  return '<div class="card" id="preliminares"><h3>Imagem preliminar <span class="tag velha">PRELIMINAR</span></h3><div class="nota">'+esc(v[0].aviso)+'</div><table><thead><tr><th>Data</th><th>Satélite</th><th>Observado</th><th>Área foliar (RGB, relativo)</th></tr></thead><tbody>'+
+    v.map(function(x){return '<tr><td>'+data(x.data)+'</td><td>'+esc(x.sensor)+'</td><td>'+num(x.pct_obs,0)+'%</td><td>'+num(x.iaf_rgb_med,2)+' <span class="nota">(P10 '+num(x.iaf_rgb_p10,2)+' · P90 '+num(x.iaf_rgb_p90,2)+')</span></td></tr>';}).join('')+'</tbody></table></div>';
+}
+function cartaoHomogeneidade(r){
+  var h=r.homogeneidade;
+  if(!h)return '';
+  var t='<div class="card" id="homogeneidadeFicha"><h3>Homogeneidade <span class="nota">('+ESTADO_HOMOG[h.estado]+')</span></h3>';
+  t+='<div class="nota">'+esc(h.motivo)+'</div>';
+  if(h.classe){t+='<div class="dest">Classe: <b>'+h.classe_codigo+' de 5 — '+esc(h.classe)+'</b> <span class="nota">(1 = muito uniforme · 5 = muito desuniforme)</span> <span class="nota">(amplitude do NDRE '+num(h.amplitude,3)+'; quanto menor, mais uniforme)</span></div><div class="nota">'+esc(h.classe_nota)+'</div>';}else if(h.classe_nota){t+='<div class="nota">'+esc(h.classe_nota)+'</div>';}
+  if(h.amplitude!==null&&h.amplitude!==undefined){
+    t+='<div class="grade peq"><div class="kpi"><span>'+h.indice.toUpperCase()+' · variação relativa (P90−P10 ÷ mediana)</span><strong>'+vpct(h.amplitude,h.mediana,h.indice)+'</strong><span class="disc">P10 '+num(h.p10)+' · mediana '+num(h.mediana)+' · P90 '+num(h.p90)+'</span></div>';
+    t+='<div class="kpi"><span>Porcentagem</span><strong>'+(h.pct===null||h.pct===undefined?'—':num(h.pct,1)+'%')+'</strong><span>'+(h.referencia?'referência fixa '+num(h.referencia):'ainda sem referência aprovada')+'</span></div>';
+    t+='<div class="kpi"><span>Origem</span><strong>'+(h.composicao?'composição':'imagem única')+'</strong><span>'+h.datas.map(data).join(', ')+' · '+num(h.cobertura,0)+'% observado</span></div></div>';
+  }
+  t+='<div class="nota">Separação das zonas: ainda não validada. O mapa mantém a divisão atual. O CSV <b>_calibracao_homogeneidade</b> traz estas medidas (amplitude, cobertura, classe) de todos os talhões.</div>';
+  return t+'</div>';
+}
+function cartaoComposicao(r){
+  var c=r.cena,cp=(c&&c.composicao)||(r.sem_numero&&r.sem_numero.composicao);
+  if(!cp)return '';
+  var h='<div class="card" id="composicaoFicha"><h3>Composição de imagens '+((c&&c.composicao)?'(número do talhão)':'(tentada: não chegou ao mínimo)')+'</h3><div class="nota">Cobertura combinada: <b>'+num(cp.cobertura,1)+'%</b> do talhão (mínimo '+num(cp.minimo,0)+'%). Cada pixel vale a mediana com peso pela data (mais peso perto do limite normal, menos nos 6 pixels junto à nuvem). Os valores são ajustados entre imagens pela diferença das medianas nos pixels em comum.</div>';
+  h+='<div class="rolar"><table><tr><th>Imagem usada</th><th>Peso da data</th><th>Área vista</th><th>Correlação</th><th>Pixels em comum</th><th>Ajuste NDRE / NDMI</th></tr>'+cp.usadas.map(function(u){var a=u.ajuste||{};return '<tr><td>'+data(u.data)+'</td><td>'+num(u.peso,2)+'</td><td>'+num(u.cobertura,0)+'%</td><td>'+(u.rho===null?'âncora':num(u.rho,2))+'</td><td>'+(u.pixels_comuns||'')+'</td><td>'+(a.ndre===null||a.ndre===undefined?'—':num(a.ndre,3)+' / '+num(a.ndmi,3))+'</td></tr>';}).join('')+'</table></div>';
+  if(cp.descartadas.length)h+='<div class="rolar"><table><tr><th>Imagem fora</th><th>Motivo</th></tr>'+cp.descartadas.map(function(d){return '<tr><td>'+data(d.data)+'</td><td>'+esc(d.motivo)+'</td></tr>';}).join('')+'</table></div>';
+  if(cp.nao_testadas.length)h+='<div class="nota">Não foram necessárias (o mínimo já tinha sido alcançado): '+cp.nao_testadas.map(data).join(', ')+'.</div>';
+  var ks=Object.keys(cp.tau||{});
+  if(ks.length>1)h+='<div class="rolar"><table><tr><th>Constante do peso</th><th>Amplitude NDRE</th><th>Amplitude NDMI</th></tr>'+ks.map(function(k){return '<tr><td>'+k+' dias'+(k==='14'?' (padrão)':'')+'</td><td>'+num(cp.tau[k].amp_ndre)+'</td><td>'+num(cp.tau[k].amp_ndmi)+'</td></tr>';}).join('')+'</table></div>';
+  return h+'</div>';
+}
+function cartaoEstresse(r){
+  var e=r.estresse;if(!e)return '';
+  var a=e.a||{},b=e.b||{},t='';
+  if(e.nivel)t='<div class="dest">Estresse hídrico '+NIVEL_ESTR[e.nivel]+'</div>';
+  else t='<h3>Estresse hídrico: nenhum sinal</h3>';
+  var la=a.estado==='irrigado'?'Chuva: talhão irrigado, não entra.':a.estado==='sem_chuva'?'Chuva: não importada (botão "Importar chuva"); vale só a imagem.':(a.alerta?'⚠ ':'')+'Chuva × demanda: pior semana com '+Math.round((a.razao_min||0)*100)+'% da demanda; maior período seco: '+a.seca_max+' dia(s). Demanda: '+(a.et0==='planilha'?'Penman-Monteith com a radiação, umidade e vento da planilha'+origemClima(a.origem_clima):'Hargreaves (só temperatura; importe o clima para melhorar)')+'.';
+  var lb=b.estado==='sem_imagem'?'Imagem: menos de duas imagens úteis na janela.':b.estado==='sem_grupo'?'Imagem: grupo (safra, cultura, cultivar) pequeno demais para comparar.':(b.alerta?'⚠ ':'')+'Imagem: NDMI '+(b.inclinacao<0?'caindo ':'subindo ')+num(Math.abs(b.inclinacao)*30,3)+' a cada 30 dias'+(b.estado==='alerta'?' — bem mais que o grupo.':', igual ao grupo.');
+  return '<div class="card" id="estresseFicha">'+t+la+'<br>'+lb+'<div class="nota">Provável = chuva e imagem apontam; possível = só um aponta. Sem chuva importada, no máximo possível.</div></div>';
+}
+function estadoDados(){
+  var ts=lista(),sem=ts.filter(function(r){return r.grupo&&r.grupo.status==='falta_cadastro';}).length,e=[];
+  var com=ts.filter(function(r){return r.estresse&&r.estresse.a;});
+  e.push(sem?'<span class="estadodado falta">✗ Safra e cultura: faltam em '+sem+' de '+ts.length+'</span>':'<span class="estadodado ok">✓ Safra e cultura</span>');
+  e.push(com.some(function(r){return r.estresse.a.estado!=='sem_chuva';})?'<span class="estadodado ok">✓ Chuva</span>':'<span class="estadodado falta">✗ Chuva não importada</span>');
+  e.push(com.some(function(r){return r.estresse.a.et0==='planilha';})?'<span class="estadodado ok">✓ Clima da planilha</span>':'<span class="estadodado falta">✗ Clima não importado (só temperatura)</span>');
+  e.push(ts.some(function(r){return !!r.ajuste_gd;})?'<span class="estadodado ok">✓ Graus-dia pela normal</span>':'<span class="estadodado falta">✗ Graus-dia pela normal não calculados</span>');
+  return e.join('');
+}
+function segundaDe(iso){var d=new Date(Date.parse(iso)),w=(d.getUTCDay()+6)%7;return new Date(d.getTime()-w*86400000).toISOString().slice(0,10);}
+function somaDia(iso,n){return new Date(Date.parse(iso)+n*86400000).toISOString().slice(0,10);}
+function haDe(r){var a=(D.areas||{})[r.talhao];return a===undefined?null:a;}
+function somaHa(rs){return rs.reduce(function(s,r){return s+(haDe(r)||0);},0);}
+function entradaTxt(r){var e=r&&r.entrada;if(!e||!e.data)return '<span class="nota">sem estimativa</span>';
+  var vel=e.base==='imagem'&&e.dias_desde_imagem>14?' <span class="tag velha" title="Imagem base antiga: estimativa menos firme">⚠</span>':'';
+  return '<b>'+data(e.data)+'</b>'+vel+'<br><span class="nota">'+quando(e.data)+'</span>';}
+function entradaFaixa(rs){var ds=rs.map(function(r){return r.entrada&&r.entrada.data;}).filter(function(x){return x;}).sort();
+  if(!ds.length)return '<span class="nota">sem estimativa</span>';
+  var a=ds[0],b=ds[ds.length-1],sem=rs.length-ds.length;
+  return '<b>'+(a===b?data(a):data(a)+' a '+data(b))+'</b><br><span class="nota">'+quando(a)+(sem?' · '+sem+' sem estimativa':'')+'</span>';}
+function quando(iso){var d=dias(D.meta.corte,iso);return d<0?'há '+(-d)+' dia'+(d===-1?'':'s'):d===0?'hoje':'em '+d+' dia'+(d===1?'':'s');}
+function imagemTxt(r){
+  var c=COLH[r.talhao];
+  if(c.verificar)return tag('baixa','verificar no campo');
+  if(c.diverge)return tag('media',AVISOCURTO[c.diverge]);
+  return c.sinal?'sem divergência':'<span class="nota">sem imagem recente</span>';
+}
+function atencaoTxt(r){
+  var m=[];
+  if(r.confianca==='sem')m.push('sem número');else if(r.confianca==='baixa')m.push('confiança baixa');
+  if(r.estresse&&r.estresse.nivel)m.push('estresse hídrico '+NIVEL_ESTR[r.estresse.nivel]);
+  return m.join(' · ');
+}
+function ordenadosPorData(){
+  return visiveis().filter(function(r){return COLH[r.talhao];}).sort(function(a,b){
+    var x=COLH[a.talhao],y=COLH[b.talhao];return x.entrada<y.entrada?-1:x.entrada>y.entrada?1:(x.lugar-y.lugar)||(a.talhao<b.talhao?-1:1);});
+}
+function blocoResumoPlano(os){
+  if(!os.length)return '<p class="nota">Nenhum talhão com data de alerta.</p>';
+  var a=os[0],u=os[os.length-1],ha=somaHa(os),sem=os.filter(function(r){return haDe(r)===null;}).length;
+  return '<div class="card" id="resumoPlano"><h3>Plano de colheita</h3>Dados até <b>'+data(D.meta.corte)+'</b> · '+os.length+' talhões'+(ha?' · <b>'+num(ha,0)+' ha</b>':'')+(sem?' <span class="nota">('+sem+' sem área)</span>':'')+
+    '<br>Chega primeiro: <b>'+esc(a.talhao)+'</b> ('+esc(a.fazenda)+'), entrada prevista '+data(COLH[a.talhao].entrada)+' ('+quando(COLH[a.talhao].entrada)+'). Chega por último: <b>'+esc(u.talhao)+'</b>, '+data(COLH[u.talhao].entrada)+'.'+
+    '<div class="nota">Ordem pela <b>entrada prevista</b> (estimada pelas imagens; sem imagem boa, usa o calendário). O alerta do calendário (plantio ou emergência + ciclo, ajustado pelo clima) aparece à parte, como referência.</div></div>';
+}
+function blocoQuandoChega(os){
+  var sem={},ks=[],tot=somaHa(os),acum=0,max=0;
+  os.forEach(function(r){var k=segundaDe(COLH[r.talhao].entrada);if(!sem[k]){sem[k]=[];ks.push(k);}sem[k].push(r);});
+  ks.sort();ks.forEach(function(k){max=Math.max(max,somaHa(sem[k]));});
+  var linhas=ks.map(function(k){
+    var rs=sem[k],ha=somaHa(rs),fim=somaDia(k,6),ids=rs.slice(0,8).map(function(r){return esc(r.talhao);}).join(', ')+(rs.length>8?' +'+(rs.length-8):'');
+    acum+=ha;
+    var st=fim<=D.meta.corte?tag('sem','já passou'):quando(k);
+    return '<tr data-semana="'+k+'" data-ha="'+ha.toFixed(2)+'"><td><b>'+data(k)+'</b> a '+data(fim)+'<br><span class="nota">'+st+'</span></td><td class="entr">'+entradaFaixa(rs)+'</td><td style="white-space:normal">'+rs.length+(rs.length===1?' talhão':' talhões')+' · <b>'+num(ha,0)+' ha</b><br><span class="nota">'+ids+'</span>'+
+      (max?'<div style="background:#0047D6;height:6px;border-radius:3px;width:'+Math.round(100*ha/max)+'%"></div>':'')+'</td><td>'+(tot?num(100*acum/tot,0)+'%':'—')+'</td></tr>';
+  }).join('');
+  return '<div class="card" id="quandoChega" data-ha="'+tot.toFixed(2)+'"><h3>Quando chega e quanto é</h3><div class="rolar"><table><tr><th>Semana da entrada</th><th>Datas de entrada</th><th>Talhões e área</th><th>Acum.</th></tr>'+linhas+'</table></div></div>';
+}
+function blocoOrdem(os){
+  var n=15;
+  var linhas=os.slice(0,n).map(function(r,i){
+    var c=COLH[r.talhao],ha=haDe(r);
+    return '<tr class="lk" data-t="'+esc(r.talhao)+'"><td>'+(i+1)+'</td><td class="entr">'+entradaTxt(r)+'</td><td style="white-space:normal"><b>'+esc(r.talhao)+'</b><br><span class="nota">'+esc(r.fazenda.replace(/^FAZENDA /i,''))+(ha===null?'':' · '+num(ha,0)+' ha')+'</span></td><td>'+data(c.alerta)+'<br><span class="nota">'+quando(c.alerta)+(c.desloc?'<br>clima '+(c.desloc>0?'+':'')+c.desloc+' d':'')+'</span></td><td style="white-space:normal">'+imagemTxt(r)+(atencaoTxt(r)?'<br><span class="nota">'+esc(atencaoTxt(r))+'</span>':'')+'</td></tr>';
+  }).join('');
+  var mais=os.length>n?'<div class="nota">Mais '+(os.length-n)+' talhão(ões). A lista completa está na Fila de alertas.</div>':'';
+  return '<div class="card" id="ordemColheita"><h3>Ordem de colheita</h3><div class="rolar"><table><tr><th>#</th><th>Entrada prevista</th><th>Talhão</th><th>Alerta</th><th>Imagem e atenção</th></tr>'+linhas+'</table></div>'+mais+'<div class="nota">Toque na linha para abrir a ficha.</div></div>';
+}
+function blocoFazendas(os){
+  var g={},ks=[];
+  os.forEach(function(r){if(!g[r.fazenda]){g[r.fazenda]=[];ks.push(r.fazenda);}g[r.fazenda].push(r);});
+  ks.sort(function(a,b){var x=COLH[g[a][0].talhao].entrada,y=COLH[g[b][0].talhao].entrada;return x<y?-1:x>y?1:(a<b?-1:1);});
+  var linhas=ks.map(function(f){
+    var rs=g[f],p=rs[0],u=rs[rs.length-1],ha=somaHa(rs);
+    return '<tr class="lk" data-t="'+esc(p.talhao)+'" data-fazenda="'+esc(f)+'"><td><b>'+esc(f.replace(/^FAZENDA /i,''))+'</b><br><span class="nota">'+rs.length+' talhões · '+(ha?num(ha,0)+' ha':'—')+'</span></td><td class="entr">'+entradaFaixa(rs)+'</td><td>'+esc(p.talhao)+'<br><span class="nota">'+data(COLH[p.talhao].entrada)+'</span></td><td>'+esc(u.talhao)+'<br><span class="nota">'+data(COLH[u.talhao].entrada)+' · espalha em '+dias(COLH[p.talhao].entrada,COLH[u.talhao].entrada)+' d</span></td></tr>';
+  }).join('');
+  return '<div class="card" id="porFazenda"><h3>Onde chega primeiro</h3><div class="rolar"><table><tr><th>Fazenda</th><th>Entrada prevista</th><th>Primeiro</th><th>Último</th></tr>'+linhas+'</table></div></div>';
+}
+function diasTxt(d){
+  if(d===null||d===undefined)return '<span class="nota">sem medida</span>';
+  var n=Math.round(Math.abs(d)*10)/10,u=n===1?' dia':' dias';
+  return d>=0.5?'adianta '+num(n,0)+u:d<=-0.5?'atrasa '+num(n,0)+u:'no ponto do talhão';
+}
+function blocoZonas(os){
+  var pz=D.plano_zonas||{},rs=os.filter(function(r){return pz[r.talhao];});
+  if(!rs.length)return '';
+  var linhas=rs.map(function(r){
+    var z=pz[r.talhao],e=z.estimativa||{},at=z.atraso,dif,zs;
+    var por={};if(at)at.zonas.forEach(function(a){por[a.classe]=a;});
+    zs=z.zonas.map(function(a){
+      var x=por[a.classe],t=x?' — '+diasTxt(x.dias)+(x.dias!==null&&!x.consistente?' <span class="nota">(oscila entre as datas)</span>':''):'';
+      return esc(a.rotulo||('R'+a.classe))+': <b>'+num(a.area_ha,1)+' ha</b> ('+num(a.pct,0)+'%)'+t;
+    }).join('<br>');
+    if(at&&at.amplitude!==null&&at.amplitude!==undefined)dif='<b>≈ '+num(at.amplitude,0)+' dia'+(Math.round(at.amplitude)===1?'':'s')+'</b><br><span class="nota">entre a que adianta mais e a que atrasa mais · estimativa, não validada</span>';
+    else if(at)dif='<span class="nota">sem estimativa: '+esc(at.motivo||'')+'</span>';
+    else if(e.dias!==null&&e.dias!==undefined)dif='<b>≈ '+num(e.dias,0)+' dia'+(Math.round(e.dias)===1?'':'s')+'</b><br><span class="nota">estimativa, não validada (só pelo índice médio das zonas; gere de novo para medir cada zona)</span>';
+    else dif='<span class="nota">sem estimativa: '+esc(e.motivo||'')+'</span>';
+    return '<tr class="lk" data-t="'+esc(r.talhao)+'"><td><b>'+esc(r.talhao)+'</b></td><td class="entr">'+entradaTxt(r)+'</td><td>'+zs+'</td><td>'+dif+'</td></tr>';
+  }).join('');
+  return '<div class="card" id="zonasDia"><h3>Dentro do talhão: zonas na hora de colher</h3><div class="rolar"><table><tr><th>Talhão</th><th>Entrada prevista</th><th>Área por zona e posição</th><th>Diferença na colheita</th></tr>'+linhas+'</table></div><div class="nota">Cada zona é medida nas últimas imagens e comparada com o conjunto do talhão na mesma data e no mesmo satélite, então a diferença de um satélite para outro não entra. Os dias vêm da queda diária do NDMI do talhão. Estimativa ainda não conferida com colheita real.</div></div>';
+}
+function podeImprimir(t){return !!(D.impressao||{})[t];}
+function blocoImprimir(){
+  /* 0.20.0: imprimir o mapa de zonas já gerado (PDF + layout no QGIS). Só habilita onde há zonas geradas. */
+  var P=D.impressao||{},sel=estado.imp||{},fz=nomesFazendas(),h='<div class="card" id="imprimirZonas"><h3>Imprimir mapa de zonas</h3>';
+  var prontos=Object.keys(P);
+  if(!prontos.length){
+    return h+'<div class="nota">Nenhum talhão com zonas geradas ainda. Gere as zonas em “Gerar mapa da cena e conferir”, na Ficha do talhão; depois os botões ficam disponíveis.</div></div>';
+  }
+  h+='<p style="margin:0 0 8px"><label>Modelo do PDF: <select id="impModo"><option value="completo"'+((estado.impModo||'completo')==='completo'?' selected':'')+'>Completo (título, tabela de áreas, legenda)</option><option value="campo"'+(estado.impModo==='campo'?' selected':'')+'>Campo (só o mapa grande e a legenda)</option></select></label></p>';
+  fz.forEach(function(f){
+    var todos=lista().filter(function(r){return r.fazenda===f;}),ok=prontos.filter(function(t){return P[t].fazenda===f;}).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true});});
+    h+='<div style="margin:0 0 8px"><b>'+esc(f)+'</b> <span class="nota">— '+ok.length+' de '+todos.length+' talhões com zonas</span> <button class="btn'+(ok.length?'':' sec')+'" data-a="imprimir_zonas" data-e="fazenda" data-fz="'+esc(f)+'"'+(ok.length?'':' disabled')+'>Imprimir a fazenda ('+ok.length+')</button><br>'+
+      ok.map(function(t){return '<label class="chip'+(sel[t]?' on':'')+'"><input type="checkbox" data-imp="'+esc(t)+'"'+(sel[t]?' checked':'')+'>'+esc(t)+(P[t].ancora?' · âncora '+data(P[t].ancora):'')+'</label>';}).join('')+'</div>';
+  });
+  var n=prontos.filter(function(t){return sel[t];}).length;
+  h+='<p><button class="btn" data-a="imprimir_zonas" data-e="selecionados"'+(n?'':' disabled')+'>Imprimir os selecionados ('+n+')</button></p>';
+  return h+'<div class="nota">Gera um PDF georreferenciado (visão geral + uma página por talhão); o modelo Campo traz só o mapa grande, para abrir no celular com o GPS (Avenza, QField) e deixa o layout no projeto do QGIS para ajustar e imprimir. Só entram talhões com zonas geradas; o mapa é uma estimativa por imagem de satélite e deve ser confirmado no campo.</div></div>';
+}
+function telaAnalises(){
+  var os=ordenadosPorData();
+  var h=filtroFazendas()+blocoResumoPlano(os);
+  if(os.length)h+=blocoQuandoChega(os)+blocoOrdem(os)+blocoFazendas(os)+blocoZonas(os);
+  h+=blocoImprimir();
+  h+='<div class="card" id="dadosAnalises"><h3>Dados da análise</h3><div>'+estadoDados()+'</div><p style="margin:8px 0 0"><button class="btn sec" data-a="definir_cadastro">Definir safra e cultura</button> <button class="btn sec" data-a="importar_chuva">Importar chuva</button> <button class="btn sec" data-a="importar_clima">Importar clima</button> <button class="btn sec" data-a="atualizar_normal">Calcular graus-dia pela normal</button> <button class="btn sec" data-a="buscar_clima_ext">Buscar chuva e radiação (GEE)</button> <button class="btn sec" data-a="exportar">Exportar a fila em CSV</button></p></div>';
+  return h;
+}
+var REG={sim:['Sim','erro'],talvez:['Talvez','aviso'],nao:['Não','ok'],sem_dado:['Sem dado','']};
+function telaHomogeneidade(){
+  var vis={};visiveis().forEach(function(r){vis[r.talhao]=1;});
+  var L=(D.ranking_homog||[]).filter(function(x){return vis[x.talhao];});
+  var c={sim:0,talvez:0,nao:0,sem_dado:0},nr=L.filter(function(x){return x.posicao!==null;}).length;L.forEach(function(x){c[x.regioes.codigo]++;});
+  var t=filtroFazendas()+'<div class="card"><h3>Ranking de desuniformidade</h3><div><b>1º = o mais desuniforme</b> (maior amplitude do NDRE dentro do talhão, P90−P10); o último é o mais uniforme. É a mesma ordem da fila Hoje. <b>Quanto menor a variação, mais uniforme.</b> A ordem e a classe seguem a amplitude; a % (amplitude ÷ mediana) mostra o tamanho relativo.</div>'+
+    (nr<2?'<div class="nota"><b>Só '+nr+' talhão(ões) com número válido: ainda não há com quem comparar.</b></div>':'')+
+    '<div class="nota">Precisa de regiões? <b>'+c.sim+' sim</b> · '+c.talvez+' talvez · '+c.nao+' não · '+c.sem_dado+' sem dado. Critério provisório, não validado com a duração real da colheita: desuniforme (classe 4 ou 5) + talhão de 40 ha ou mais + entrada em até 14 dias = sim. Longe da maturação a amplitude é maior, por isso "talvez" até chegar perto.</div></div>';
+  t+='<div class="card"><div class="rolar"><table><thead><tr><th>Posição<br><span class="disc">1º = mais desuniforme</span></th><th>Entrada prevista</th><th>Talhão</th><th>Fazenda</th><th>Área (ha)</th><th>Variação NDRE (%)<br><span class="disc">menor = mais uniforme</span></th><th>Variação NDMI (%)</th><th>Classe</th><th>Imagem</th><th>Precisa de regiões?</th></tr></thead><tbody>';
+  t+=L.map(function(x){
+    var g=REG[x.regioes.codigo],w=x.amp_ndre===null?0:Math.min(100,Math.round(x.amp_ndre/0.2*100));
+    var ponta=x.posicao===null||nr<2?'':(x.posicao===1?' <span class="disc">(mais desuniforme)</span>':x.posicao===nr?' <span class="disc">(mais uniforme)</span>':'');
+    return '<tr data-t="'+esc(x.talhao)+'"><td>'+(x.posicao===null?'—':x.posicao+'º de '+x.de+ponta)+'</td><td class="entr">'+entradaTxt(T()[x.talhao])+'</td><td><b>'+esc(x.talhao)+'</b></td><td>'+esc(x.fazenda)+'</td><td>'+(x.area_ha?num(x.area_ha,0):'—')+'</td><td>'+(x.amp_ndre===null?'—':'<b>'+(x.pct_ndre===null||x.pct_ndre===undefined?'—':num(x.pct_ndre,1)+'%')+'</b><br><span class="disc">amplitude '+num(x.amp_ndre,3)+'</span><div style="height:5px;width:'+w+'%;background:#888"></div>')+'</td><td>'+(x.pct_ndmi===null||x.pct_ndmi===undefined?'—':num(x.pct_ndmi,1)+'%')+(x.amp_ndmi===null||x.amp_ndmi===undefined?'':'<br><span class="disc">amplitude '+num(x.amp_ndmi,3)+'</span>')+'</td><td>'+(x.classe?x.classe_codigo+' de 5 · '+esc(x.classe):'—')+'</td><td>'+(x.data_imagem?data(x.data_imagem)+' · '+num(x.cobertura,0)+'%':'—')+'</td><td>'+tag('reg_'+x.regioes.codigo,g[0])+'<div class="nota">'+esc(x.regioes.texto)+'</div></td></tr>';
+  }).join('')||'<tr><td colspan="10">Nenhum talhão.</td></tr>';
+  return t+'</tbody></table></div></div>';
+}
+function telaSobre(){
+  var p=D.meta.parametros;
+  // regra 2: a mesma das zonas, só retira pixels; sem a chave, o cálculo é da regra antiga do painel
+  var nova=p.regra_nuvem>=2,r3=p.min_numero!==undefined;
+  var pixel=nova
+    ?'máscara por pixel, a mesma das zonas (classificação da cena, probabilidade de nuvem acima de '+p.cloud_prob+'%'+(p.cs_min?', Cloud Score+ abaixo de '+num(p.cs_min,2):'')+', sombra pela posição do sol, sem marcar água'+(p.nuvem_ndvi?', e o pixel com NDVI abaixo de '+num(p.nuvem_ndvi,2)+' e NDMI acima de '+num(p.nuvem_ndmi,2):'')+'; margem de 20 m). Estes filtros retiram só pixels. Depois, por imagem: é <b>descartada</b> se o NDVI cair e voltar em até 15 dias'
+    :'máscara por pixel (classificação da cena, probabilidade de nuvem'+(p.cs_min?' e Cloud Score+ abaixo de '+num(p.cs_min,2):'')+'). Depois, por imagem: é <b>descartada</b> se mostrar quase nenhuma vegetação e muita água'+(p.nuvem_ndvi?' (NDVI abaixo de '+num(p.nuvem_ndvi,2)+' com NDMI acima de '+num(p.nuvem_ndmi,2)+')':'')+', ou se o NDVI cair e voltar em até 15 dias';
+  return '<div class="card"><h3>O que esta prévia calcula</h3>Número de variabilidade = P90 − P10 de NDRE e de NDMI nos pixels Sentinel-2 observados (20 m, borda de 20 m). O NDVI é mostrado só para comparação. Não preenche nuvem, não usa radar nem embedding. As zonas são geradas pelo próprio painel, com o cálculo do Zonas de Colheita 1.3.6.<br><b>Filtros de nuvem</b> (limites no Avançado; 0 desliga): '+pixel+(p.volta_queda?' ('+num(p.volta_queda,2)+' ou mais)':'')+'.'+(r3?'<br><b>Quedas de NDVI</b> (retiram a imagem inteira do talhão; só imagens com '+p.min_obs+'% ou mais): queda de '+num(p.queda_brusca,2)+' ou mais em até 15 dias retira e sinaliza; as seguintes que continuam baixas ficam fora, e volta a que ficar até '+num(p.volta_queda,2)+' abaixo do último valor antes da queda; “caiu e voltou” também retira; em intervalo maior que 15 dias a queda só avisa. <b>Dentro da faixa ideal</b>'+(p.queda_na_faixa===false?' (exceção desligada)':'')+', a queda forte é o sinal esperado de maturação: a imagem fica no cálculo, com aviso para conferir se não é névoa. A imagem retirada continua na ficha, com o motivo. Depois de verificar, o botão “manter no cálculo” gera um novo cálculo e o atual fica guardado.':' Queda brusca em até 7 dias'+(p.queda_brusca?' ('+num(p.queda_brusca,2)+' ou mais)':'')+' só avisa, porque pode ser colheita ou dessecação. A imagem descartada continua na ficha, com o motivo. “Cai e volta” só usa imagens dentro do limite de datas.')+'<br><b>Ordem de colheita:</b> pela data (plantio ou emergência + ciclo); a queda do índice desde o pico desempata e avisa discordância. É uma proposta, ainda sem conferência no campo.<br>'+(r3?'Número do painel: a imagem mais recente da janela de '+p.idade_max+' dias até o limite normal com pelo menos '+p.min_numero+'% do talhão observado. Se nenhuma serve, o painel <b>combina imagens pixel a pixel</b> quando os pixels foram baixados (0.13.0): começa pela imagem mais perto do limite normal, volta nas datas e para ao chegar a '+p.min_numero+'%; imagem que não concorda com as outras (correlação de postos abaixo de '+num(p.concordancia_min===undefined?0.35:p.concordancia_min,2)+') ou sem pixels em comum suficientes fica fora; os valores são ajustados entre imagens e cada pixel vale a mediana com peso pela data (constante de 14 dias, comparada com 7 e 21 quando ligado). Número por composição tem confiança média. Depois vem a primeira imagem inteira, em ordem de data, até o último dia usado (reserva) e, por fim, a composição da janela completada com as imagens após o limite. Sem '+p.min_numero+'% o talhão fica sem número, com o motivo e a cobertura. Landsat 8/9 (parte 4, 0.14.0): tem só NDMI e NDVI (30 m). Entra no número quando o índice principal é NDMI, ajustado ao Sentinel-2 pela diferença das medianas em datas a até 3 dias (sem esse par, não entra), com confiança média; no NDRE ele só ajuda a ver queda de NDVI. Composição de pixels é só do Sentinel-2. Histórico e curvas usam imagens com '+p.min_obs+'% ou mais. Os pixels só são baixados para talhões sem imagem inteira na janela; cálculos antigos não têm pixels e não compõem.':'Cena do número: a válida mais recente (mínimo '+p.min_obs+'% observado, até '+p.idade_max+' dias).')+'<br>Vizinhos: mesma safra, cultura'+(p.ignorar_cultivar?'':' e cultivar')+', '+(r3?'fase = graus-dia da emergência até o meio da faixa ideal (ciclo − '+(p.antecedencia+Math.round(p.previa/2))+'; antes disso, até o dia da análise, com aviso), diferença de até '+p.tol_gd+' graus-dia, data de referência do vizinho até '+p.dias_max_vizinho+' dias antes; o vizinho entra com o número dele e, sem número, não entra':'fase ±'+p.tol_gd+' graus-dia')+' (base '+p.tbase+' °C), '+(p.fazendas&&p.fazendas.length?'entre as fazendas marcadas ('+esc(p.fazendas.join(', '))+'), sem limite de distância':'raio de '+p.raio_passo+' em '+p.raio_passo+' km até '+p.raio_max+' km'+(p.alvo_vizinhos?', crescendo até reunir '+p.alvo_vizinhos:''))+'; compara a partir de '+p.min_vizinhos+' vizinho(s).<br>Calendário: ciclo contado '+(p.ciclo_desde==='plantio'?'do plantio':'da emergência')+'; limite normal = fim do ciclo − '+p.antecedencia+' dias'+(r3?'':' (janela ±'+p.faixa+')')+'; '+(p.bloqueio===undefined?'cálculo antigo, sem limite no fim do ciclo':'nada nos últimos '+p.bloqueio+' dias do ciclo')+'; '+(r3?'faixa ideal começa ':'1ª prévia ')+p.previa+' dias antes do limite normal; emergência estimada = plantio + '+p.dias_emerg+'.<br>'+(r3?'Confiança: Alta = imagem única entre o ciclo − '+(p.antecedencia+p.previa)+' e o ciclo − '+p.antecedencia+' (faixa ideal); Média = os demais casos com número, inclusive reserva e imagem fora da faixa; A confiança <b>Baixa</b> aparece na ficha das zonas, quando radar, embedding e área sem classe passam de 30% da área (regra nova, 0.9.0). Temperatura, avisos e validação manual não mudam o nível.':'Confiança: alta = ≥ 90% observado e cena de até 7 dias; média = ≥ 70% e até 15 dias; baixa = demais.')+'</div><div class="card"><h3>Limites</h3>Não há validação de campo: ainda não se sabe se a amplitude na data do alerta antecipa a desuniformidade na maturação. A amplitude não indica a causa (daninha, falha, solo, doença) e não decide pela dessecação.<br>'+(nova?'O filtro de estradas é só das zonas.':'A máscara de nuvem do número é mais simples que a das zonas e não filtra estradas.')+' Disponibilidade da cena no catálogo na data do corte não é simulada.<br>Tendência entre safras, quadrantes e fatores de desempenho ficaram fora: exigem várias safras.</div>';
+}
+
+var ABAS=[['fila','Hoje'],['analises','Análises'],['homog','Homogeneidade'],['ficha','Ficha'],['sobre','Regras']];   /* o Mapa abre por botão dentro de Hoje */
+function desenhar(){
+  calcularLugares();calcularOrdem();
+  document.getElementById('nav').innerHTML='<span class="corte" id="corteFixo" title="Todo número usa imagens até esta data; nada posterior entra.">Dados até <b>'+data(D.meta.corte)+'</b> · nada posterior entra</span>'+ABAS.map(function(a){return '<button data-aba="'+a[0]+'" class="'+(estado.aba===a[0]||(a[0]==='fila'&&estado.aba==='mapa')?'on':'')+'">'+a[1]+'</button>';}).join('')+' <select id="selIdx"><option value="ndre"'+(estado.idx==='ndre'?' selected':'')+'>Índice: NDRE</option><option value="ndmi"'+(estado.idx==='ndmi'?' selected':'')+'>Índice: NDMI</option></select>';
+  document.getElementById('main').innerHTML={fila:telaFila,mapa:telaMapa,ficha:telaFicha,analises:telaAnalises,homog:telaHomogeneidade,sobre:telaSobre}[estado.aba]();
+}
+function faixasDados(){
+  /* o que falta nos dados para a análise valer: cadastro, clima da planilha e normal climática */
+  if(D.meta.demo)return '';
+  var ts=lista(),f='';
+  if(!ts.length)return '';
+  var sem=ts.filter(function(r){return r.grupo&&r.grupo.status==='falta_cadastro';}),campos={};
+  sem.forEach(function(r){(r.grupo.falta||[]).forEach(function(c){campos[c]=1;});});
+  if(sem.length)f+='<div class="faixa erro" id="faltaCadastro">'+sem.length+' de '+ts.length+' talhões estão sem '+Object.keys(campos).join(' e ')+': o painel não compara com os vizinhos e o estresse pela imagem não é calculado. Na aba Análises, o botão <b>Definir safra e cultura</b> completa os vazios sem refazer a coleta; ou preencha na Nova análise.</div>';
+  var com=ts.filter(function(r){return r.estresse&&r.estresse.a&&r.estresse.a.et0;});
+  if(com.length&&!com.some(function(r){return r.estresse.a.et0==='planilha';}))f+='<div class="faixa" id="semClima">Clima da planilha não importado: a demanda de água usa só a temperatura (Hargreaves). Na aba Análises, o botão <b>Importar clima</b> melhora.</div>';
+  if(!ts.some(function(r){return !!r.ajuste_gd;}))f+='<div class="faixa" id="semNormal">Normal climática não calculada: o alerta segue só o calendário. Na aba Análises, o botão <b>Calcular graus-dia pela normal</b> aplica o clima da safra.</div>';
+  return f;
+}
+function cabecalho(){
+  var f='';
+  if(D.meta.demo)f+='<div class="faixa">DEMONSTRAÇÃO — todos os talhões e números são fictícios.</div>';
+  if(D.meta.parametros.ignorar_cultivar)f+='<div class="faixa erro">MODO TESTE: vizinhos sem filtro de cultivar. Fora da regra do projeto.</div>';
+  if(D.meta.parametros.cs_min===undefined)f+='<div class="faixa erro" id="semFiltros">Cálculo feito antes dos filtros de nuvem novos: alguma imagem com nuvem pode estar contando. Rode uma Nova análise.</div>';
+  else if(!(D.meta.parametros.regra_nuvem>=2))f+='<div class="faixa" id="regraAntiga">Cálculo feito com a regra de nuvem anterior. Para comparar com a nova, rode uma Nova análise.</div>';
+  f+=faixasDados();
+  document.getElementById('faixas').innerHTML=f;
+  document.getElementById('selExec').innerHTML=D.execucoes.map(function(e){return '<option value="'+e.id+'"'+(e.id===D.meta.execucao?' selected':'')+'>'+data(e.data_corte)+' (cálculo nº '+e.id+')</option>';}).join('');
+  document.getElementById('origem').textContent=' · '+D.meta.origem;
+  document.getElementById('explica').textContent='Mostra o que se sabia em '+data(D.meta.corte)+': nada posterior entra, e prazos e situação são contados a partir desse dia, não de hoje. A imagem usada pode ser mais antiga.';
+}
+window.abrirTalhao=function(t){if(T()[t]){estado.sel=t;estado.aba='ficha';desenhar();window.scrollTo(0,0);}};
+window.obterEstado=function(){return JSON.stringify(estado);};
+window.pvTeste={vpct:vpct,dados:function(){return D;},colh:function(){return COLH;},visiveis:visiveis,desenhar:desenhar};
+if(D.estado){var k;for(k in D.estado)estado[k]=D.estado[k];}
+document.addEventListener('click',function(ev){
+  var n=ev.target;
+  while(n&&n!==document){
+    var g=n.getAttribute?function(a){return n.getAttribute(a);}:function(){return null;};
+    if(g('data-aba')){estado.aba=g('data-aba');desenhar();return;}
+    if(g('data-f')){estado.filtro=g('data-f');desenhar();return;}
+    if(g('data-o')){var o=g('data-o');estado.asc=estado.ordem===o?!estado.asc:!(o==='queda'||o==='pos');estado.ordem=o;desenhar();return;}
+    if(g('data-a')){if(!enviar(g('data-a'),{t:estado.sel,manter:estado.manter||{},data:g('data-d')||undefined,e:g('data-e')||undefined,fazenda:g('data-fz')||undefined,modo:g('data-a')==='imprimir_zonas'?(estado.impModo||'completo'):undefined,talhoes:g('data-e')==='selecionados'?Object.keys(estado.imp||{}).filter(podeImprimir):undefined}))alert('Essa ação funciona só com o painel aberto dentro do QGIS.');return;}
+    if(g('data-t')){var t=g('data-t');window.abrirTalhao(t);enviar('selecionar',{t:t});return;}
+    n=n.parentNode;
+  }
+});
+document.addEventListener('keyup',function(ev){if(ev.target.id==='busca'){estado.busca=ev.target.value;document.getElementById('corpo').innerHTML=linhasTabela();}});
+document.addEventListener('change',function(ev){
+  var e=ev.target;
+  if(e.id==='impModo'){estado.impModo=e.value;desenhar();return;}
+  if(e.getAttribute&&e.getAttribute('data-imp')!==null){
+    var ti=e.getAttribute('data-imp');estado.imp=estado.imp||{};if(e.checked)estado.imp[ti]=true;else delete estado.imp[ti];desenhar();return;
+  }
+  if(e.getAttribute&&e.getAttribute('data-manter')!==null){
+    var t=estado.sel,d=e.getAttribute('data-manter');estado.manter=estado.manter||{};var l=estado.manter[t]||[];
+    l=l.filter(function(x){return x!==d;});if(e.checked)l.push(d);
+    if(l.length)estado.manter[t]=l;else delete estado.manter[t];
+    desenhar();return;
+  }
+  if(e.className==='selCor'){estado.cormapa=e.value;desenhar();}
+  if(e.id==='selCult'){estado.cultivar=e.value;desenhar();}
+  if(e.id==='selIdx'){estado.idx=e.value;desenhar();}
+  if(e.getAttribute&&e.getAttribute('data-faz')!==null){
+    var nome=e.getAttribute('data-faz');
+    if(e.checked)estado.fazendas[nome]=1;else delete estado.fazendas[nome];
+    desenhar();
+  }
+  if(e.id==='selExec'){
+    var id=Number(e.value);
+    if(D.todas){D.talhoes=D.todas[id];D.meta.execucao=id;D.meta.corte=D.execucoes.filter(function(x){return x.id===id;})[0].data_corte;cabecalho();desenhar();}
+    else{estado.manter={};enviar('execucao',{id:id});}
+  }
+});
+cabecalho();desenhar();
+})();
+</script></body></html>

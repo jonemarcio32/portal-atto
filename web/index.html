@@ -75,107 +75,37 @@
         <span id="cutoff-source" class="cutoff-secondary"></span>
       </div>
 
-      <!-- MÓDULO 1: PAINEL DE VARIABILIDADE -->
+      <!-- MÓDULO 1: PAINEL DE VARIABILIDADE (painel original do plugin, rodando no navegador) -->
       <section id="tab-variabilidade" class="tab-panel active" aria-labelledby="title-var">
         <div class="panel-header">
           <div>
             <h2 id="title-var">Painel de Variabilidade</h2>
-            <p class="panel-subtitle">Ranking por ordem de colheita, data prevista de primeira entrada, regiões R1/R2/R3 (20 a 70 ha) e homogeneidade (NDRE).</p>
+            <p class="panel-subtitle">O mesmo painel do plugin do QGIS (Hoje, Análises, Homogeneidade, Ficha e Regras), lendo direto o arquivo SQLite da análise.</p>
           </div>
           <div class="panel-actions">
-            <label class="btn btn-primary file-btn">
+            <button id="btn-var-drive" type="button" class="btn btn-primary hidden">Abrir análise mais recente (Drive)</button>
+            <label class="btn btn-secondary file-btn">
               Carregar SQLite do painel
               <input id="input-var-sqlite" type="file" accept=".sqlite,.db,.sqlite3" hidden>
-            </label>
-            <label class="btn btn-secondary file-btn">
-              Carregar JSON (opcional)
-              <input id="input-var-json" type="file" accept=".json,application/json" hidden>
             </label>
           </div>
         </div>
 
         <div id="var-load-status" class="notice hidden" role="status" aria-live="polite"></div>
-        <div id="var-problemas-box" class="notice notice-warn hidden" role="alert"></div>
 
         <div id="var-empty-state" class="empty-box">
-          <h3>Nenhum pacote de variabilidade carregado</h3>
+          <h3>Nenhuma análise carregada</h3>
           <p>
-            Clique em <strong>Carregar SQLite do painel</strong> para abrir direto o arquivo <code>.sqlite</code> gerado no QGIS pelo plugin Painel de Variabilidade
-            (ex.: <code>painel_variabilidade_25-26_21-12.sqlite</code>). Tudo é lido localmente no navegador — nada é enviado a servidor.
-            Como opção secundária, você também pode carregar um arquivo JSON já convertido.
+            Clique em <strong>Carregar SQLite do painel</strong> e escolha o arquivo <code>.sqlite</code> gerado no QGIS
+            (ex.: <code>painel_variabilidade_25-26_21-12.sqlite</code>). O arquivo é lido no próprio navegador — nada é enviado a servidor.
+            Na primeira vez o portal baixa o motor Python (alguns segundos).
           </p>
         </div>
 
-        <div id="var-content" class="hidden">
-          <!-- Indicadores resumidos -->
-          <div class="metrics-strip">
-            <div class="metric-item">
-              <span class="metric-label">Talhões carregados</span>
-              <strong id="m-total" class="metric-value">0</strong>
-            </div>
-            <div class="metric-item metric-accent">
-              <span class="metric-label">Entrada nos próximos 15 dias</span>
-              <strong id="m-proximos" class="metric-value">0</strong>
-            </div>
-            <div class="metric-item">
-              <span class="metric-label">Área total (ha)</span>
-              <strong id="m-area" class="metric-value">0</strong>
-            </div>
-            <div class="metric-item">
-              <span class="metric-label">Com imagem Sentinel-2</span>
-              <strong id="m-gee" class="metric-value">0</strong>
-            </div>
-          </div>
-
-          <!-- Filtros -->
-          <div class="filters-bar">
-            <div class="field">
-              <label for="f-busca">Buscar talhão ou fazenda</label>
-              <input id="f-busca" type="search" placeholder="Ex.: 1003, Cachoeira...">
-            </div>
-            <div class="field">
-              <label for="f-fazenda">Fazenda</label>
-              <select id="f-fazenda"><option value="">Todas</option></select>
-            </div>
-            <div class="field">
-              <label for="f-cultivar">Cultivar</label>
-              <select id="f-cultivar"><option value="">Todas</option></select>
-            </div>
-            <div class="field">
-              <label for="f-ordem">Ordenar por</label>
-              <select id="f-ordem">
-                <option value="entrada">Entrada prevista (mais próxima)</option>
-                <option value="ranking">Ranking de desuniformidade (1º primeiro)</option>
-                <option value="area_desc">Maior área (ha)</option>
-                <option value="fazenda">Fazenda / Talhão</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Tabela responsiva -->
-          <div class="table-wrap">
-            <table class="data-table" aria-label="Ranking de talhões e entrada prevista">
-              <thead>
-                <tr>
-                  <th>Rank</th>
-                  <th>Entrada prevista</th>
-                  <th>Fazenda / Talhão</th>
-                  <th>Cultivar / Ciclo</th>
-                  <th class="num">Área (ha)</th>
-                  <th>Situação / Sentinela</th>
-                  <th>Regiões (20–70 ha)</th>
-                  <th>Homogeneidade (NDRE)</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="var-tbody"></tbody>
-            </table>
-          </div>
-          <p id="var-count-foot" class="table-foot"></p>
-        </div>
+        <iframe id="var-frame" class="var-frame hidden" title="Painel de Variabilidade"
+                sandbox="allow-scripts allow-modals allow-downloads"></iframe>
       </section>
 
-      <!-- MÓDULO 2: RUSLE CONSERVACIONISTA -->
       <section id="tab-rusle" class="tab-panel" aria-labelledby="title-rusle">
         <div class="panel-header">
           <div>
@@ -319,29 +249,10 @@
         </p>
       </section>
     </main>
-
-    <!-- Modal: Ficha do Talhão -->
-    <div id="ficha-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ficha-title">
-      <div class="modal-panel">
-        <div class="modal-header">
-          <div>
-            <h3 id="ficha-title">Ficha do Talhão</h3>
-            <p id="ficha-sub" class="panel-subtitle"></p>
-          </div>
-          <button id="btn-ficha-close" type="button" class="btn btn-ghost btn-sm" aria-label="Fechar ficha">Fechar</button>
-        </div>
-
-        <div id="ficha-body" class="modal-body"></div>
-
-        <div class="modal-footer">
-          <button id="btn-ficha-pdf" type="button" class="btn btn-primary">Baixar PDF do talhão</button>
-          <button id="btn-ficha-close-2" type="button" class="btn btn-secondary">Voltar</button>
-        </div>
-      </div>
-    </div>
   </div>
 
-  <script src="sqlite_loader.js" defer></script>
+  <script src="drive_loader.js" defer></script>
+  <script src="painel_loader.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
