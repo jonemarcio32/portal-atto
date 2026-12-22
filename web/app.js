@@ -13,6 +13,7 @@
   const state = {
     user: null,
     varData: null,
+    varGeomsMounted: false,
     selectedTalhao: null,
     rusleData: null,
     map: null,
@@ -38,6 +39,26 @@
     if (!iso || typeof iso !== "string") return "—";
     const p = iso.slice(0, 10).split("-");
     return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+  }
+
+  function fmtDateTimeBr(iso) {
+    if (!iso || typeof iso !== "string") return "—";
+    const [d, t] = iso.split("T");
+    const data = fmtDateBr(d);
+    return t ? `${data} ${t.slice(0, 5)}` : data;
+  }
+
+  function fmtSituacao(s) {
+    const mapa = {
+      aguardando: "Aguardando",
+      antes_emergencia: "Antes da emergência",
+      na_janela: "Na janela",
+      pronto: "Pronto",
+      colhido: "Colhido",
+      atrasado: "Atrasado",
+    };
+    if (!s) return "—";
+    return mapa[s] || String(s).replace(/_/g, " ");
   }
 
   function fmtNum(val, dec = 1) {
@@ -179,6 +200,7 @@
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
         if (tab === "mapa") {
           ensureMap();
+          syncVarGeometriesToMap();
           setTimeout(() => state.map && state.map.invalidateSize(), 150);
         }
       });
@@ -220,8 +242,21 @@
     $("var-content").classList.remove("hidden");
 
     $("data-cutoff-bar").classList.remove("hidden");
-    $("cutoff-text").textContent = `Dados até ${fmtDateBr(meta.data_corte)} · nada posterior entra`;
-    $("cutoff-source").textContent = `${meta.plugin_origem || "Painel de Variabilidade"} · Safra ${meta.safra || "—"}`;
+    const execInfo = meta.execucao_criada
+      ? `Execução #${meta.execucao ?? "?"} em ${fmtDateTimeBr(meta.execucao_criada)}`
+      : (meta.gerado_em ? `Gerado em ${fmtDateTimeBr(meta.gerado_em)}` : "");
+    $("cutoff-text").textContent =
+      `Corte: ${fmtDateBr(meta.data_corte)} · ${all.length.toLocaleString("pt-BR")} talhões`;
+    $("cutoff-source").textContent =
+      [meta.plugin_origem || "Painel de Variabilidade", execInfo].filter(Boolean).join(" · ");
+
+    const probs = Array.isArray(meta.sem_poligono) ? meta.sem_poligono : [];
+    const probBox = $("var-problemas-box");
+    if (probs.length > 0) {
+      setNotice(probBox, `Atenção — talhões sem polígono / pendências: ${probs.join(" | ")}`, "warn");
+    } else {
+      setNotice(probBox, "");
+    }
 
     const prox15 = all.filter((t) => {
       const d = t.entrada_prevista && t.entrada_prevista.dias_restantes;
@@ -279,6 +314,12 @@
       const rk = t.ranking && t.ranking.lugar ? `${t.ranking.lugar}º / ${t.ranking.de}` : "—";
       const regs = (t.regioes && t.regioes.itens) || [];
       const regTags = regs.map((r) => `<span class="tag">${escapeHtml(r.codigo)}</span>`).join("");
+      const sent = t.sentinela || null;
+      const faixaTxt = ent.faixa_ini && ent.faixa_fim
+        ? `Faixa: ${fmtDateBr(ent.faixa_ini).slice(0, 5)} a ${fmtDateBr(ent.faixa_fim).slice(0, 5)}`
+        : "";
+      const sitLabel = fmtSituacao(t.situacao);
+      const sitClass = t.situacao === "na_janela" ? "tag-warn" : (t.situacao === "pronto" ? "tag-ok" : "");
 
       return `
         <tr>
@@ -286,6 +327,7 @@
           <td>
             <div class="entry-date">${fmtDateBr(ent.data)}</div>
             ${urgent ? `<span class="entry-urgent">${escapeHtml(diasTxt)}</span>` : `<div class="cell-sub">${escapeHtml(diasTxt)}</div>`}
+            ${faixaTxt ? `<div class="cell-sub">${escapeHtml(faixaTxt)}</div>` : ""}
             <div class="cell-sub">Base: ${escapeHtml(ent.base || "—")}</div>
           </td>
           <td>
@@ -297,6 +339,10 @@
             <div class="cell-sub">Ciclo: ${escapeHtml(t.ciclo_dias || "—")} d</div>
           </td>
           <td class="num">${fmtNum(t.area_ha, 1)}</td>
+          <td>
+            ${t.situacao ? `<span class="tag ${sitClass}">${escapeHtml(sitLabel)}</span>` : `<span class="cell-sub">—</span>`}
+            ${sent && sent.nome ? `<div class="cell-sub"><strong>${escapeHtml(sent.nome)}:</strong> ${escapeHtml(sent.acao || "")}</div>` : ""}
+          </td>
           <td>
             <div>${regTags || "—"}</div>
             <div class="cell-sub">${regs.length ? `~${fmtNum(regs[0].area_estimada_ha, 1)} ha/região` : ""}</div>
@@ -320,7 +366,72 @@
     });
   }
 
+  function applyVariabilidadeData(data, statusMsg) {
+    state.varData = data;
+    state.varGeomsMounted = false;
+    populateFilterOptions(data.talhoes);
+    renderVariabilidade();
+    if (statusMsg) setNotice($("var-load-status"), statusMsg, "ok");
+    // Geometria só entra no mapa quando a aba Mapa GPS estiver aberta (lazy load)
+    const mapaAtivo = $("tab-mapa").classList.contains("active");
+    if (mapaAtivo) syncVarGeometriesToMap();
+  }
+
+  function syncVarGeometriesToMap() {
+    if (state.varGeomsMounted || !state.varData || !Array.isArray(state.varData.talhoes)) return;
+    const withGeom = state.varData.talhoes.filter((t) => t.geometry);
+    if (!withGeom.length) return;
+    // Remove camada anterior de variabilidade se existir
+    state.mapLayers = state.mapLayers.filter((entry) => {
+      if (entry.name === "Talhões (Variabilidade)") {
+        try { state.map.removeLayer(entry.layer); } catch (_) { /* ignore */ }
+        return false;
+      }
+      return true;
+    });
+    const fc = {
+      type: "FeatureCollection",
+      features: withGeom.map((t) => ({
+        type: "Feature",
+        properties: {
+          talhao: t.talhao,
+          fazenda: t.fazenda,
+          area_ha: t.area_ha,
+          entrada_prevista: t.entrada_prevista && t.entrada_prevista.data,
+          situacao: fmtSituacao(t.situacao),
+          cultivar: t.cultivar,
+        },
+        geometry: t.geometry,
+      })),
+    };
+    addGeoJsonToMap(fc, "Talhões (Variabilidade)", "#418622");
+    state.varGeomsMounted = true;
+  }
+
+  async function loadVariabilidadeSqlite(file) {
+    const statusEl = $("var-load-status");
+    if (!window.AttoSqliteLoader || typeof window.AttoSqliteLoader.lerArquivoSqlite !== "function") {
+      setNotice(statusEl, "Leitor SQLite não foi carregado corretamente. Recarregue a página.", "error");
+      return;
+    }
+    try {
+      setNotice(statusEl, `Abrindo ${file.name}...`);
+      const data = await window.AttoSqliteLoader.lerArquivoSqlite(file, {
+        comGeometria: true,
+        onProgress: (msg) => setNotice(statusEl, msg),
+      });
+      applyVariabilidadeData(
+        data,
+        `SQLite "${file.name}" carregado: ${data.talhoes.length.toLocaleString("pt-BR")} talhões (${data.meta.com_imagem_gee} com imagem). Nada foi enviado a servidor.`
+      );
+    } catch (err) {
+      setNotice(statusEl, "Erro ao abrir SQLite: " + err.message, "error");
+    }
+  }
+
   function loadVariabilidadeFile(file) {
+    const statusEl = $("var-load-status");
+    setNotice(statusEl, `Lendo JSON ${file.name}...`);
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -328,33 +439,15 @@
         if (!data || !Array.isArray(data.talhoes)) {
           throw new Error("Formato inválido: esperado objeto com lista 'talhoes'.");
         }
-        state.varData = data;
-        populateFilterOptions(data.talhoes);
-        renderVariabilidade();
-
-        // Se o JSON trouxer geometrias embutidas, adiciona no mapa automaticamente
-        const withGeom = data.talhoes.filter((t) => t.geometry);
-        if (withGeom.length > 0) {
-          const fc = {
-            type: "FeatureCollection",
-            features: withGeom.map((t) => ({
-              type: "Feature",
-              properties: {
-                talhao: t.talhao,
-                fazenda: t.fazenda,
-                area_ha: t.area_ha,
-                entrada_prevista: t.entrada_prevista && t.entrada_prevista.data,
-                cultivar: t.cultivar,
-              },
-              geometry: t.geometry,
-            })),
-          };
-          addGeoJsonToMap(fc, "Talhões (Variabilidade)", "#418622");
-        }
+        applyVariabilidadeData(
+          data,
+          `JSON "${file.name}" carregado: ${data.talhoes.length.toLocaleString("pt-BR")} talhões.`
+        );
       } catch (err) {
-        alert("Erro ao ler JSON de variabilidade: " + err.message);
+        setNotice(statusEl, "Erro ao ler JSON de variabilidade: " + err.message, "error");
       }
     };
+    reader.onerror = () => setNotice(statusEl, "Não foi possível ler o arquivo selecionado.", "error");
     reader.readAsText(file, "utf-8");
   }
 
@@ -364,6 +457,11 @@
     const ent = t.entrada_prevista || {};
     const h = t.homogeneidade || {};
     const regs = (t.regioes && t.regioes.itens) || [];
+    const sent = t.sentinela || null;
+    const avisos = Array.isArray(t.avisos) ? t.avisos : [];
+    const faixaTxt = ent.faixa_ini && ent.faixa_fim
+      ? `${fmtDateBr(ent.faixa_ini)} a ${fmtDateBr(ent.faixa_fim)}`
+      : "—";
 
     $("ficha-title").textContent = `Talhão ${t.talhao} — ${t.fazenda || "Fazenda não informada"}`;
     $("ficha-sub").textContent = `Safra ${t.safra || "—"} · ${t.cultivar || "Cultivar não informada"} · ${fmtNum(t.area_ha, 1)} ha`;
@@ -371,14 +469,23 @@
     $("ficha-body").innerHTML = `
       <div class="kv-grid">
         <div class="kv-card"><span>Entrada prevista</span><strong>${fmtDateBr(ent.data)}</strong></div>
-        <div class="kv-card"><span>Base da estimativa</span><strong>${escapeHtml(ent.base || "—")}</strong></div>
-        <div class="kv-card"><span>Dias restantes</span><strong>${ent.dias_restantes ?? "—"}</strong></div>
+        <div class="kv-card"><span>Faixa de entrada</span><strong>${escapeHtml(faixaTxt)}</strong></div>
+        <div class="kv-card"><span>Base / Dias restantes</span><strong>${escapeHtml(ent.base || "—")} · ${ent.dias_restantes ?? "—"} d</strong></div>
+        <div class="kv-card"><span>Situação</span><strong>${escapeHtml(fmtSituacao(t.situacao))}</strong></div>
+        <div class="kv-card"><span>Sentinela</span><strong>${sent && sent.nome ? escapeHtml(sent.nome) : "—"}</strong></div>
         <div class="kv-card"><span>Plantio / Emergência</span><strong>${fmtDateBr(t.data_plantio)} / ${fmtDateBr(t.data_emergencia)}</strong></div>
         <div class="kv-card"><span>Variação NDRE (%)</span><strong>${h.var_pct_ndre !== null && h.var_pct_ndre !== undefined ? fmtNum(h.var_pct_ndre, 1) + "%" : "—"}</strong></div>
         <div class="kv-card"><span>NDRE original (amp / med)</span><strong>${h.amp_ndre !== null && h.amp_ndre !== undefined ? `${fmtNum(h.amp_ndre, 3)} / ${fmtNum(h.med_ndre, 3)}` : "Sem imagem"}</strong></div>
+        <div class="kv-card"><span>Confiança / Cobertura</span><strong>${escapeHtml(t.confianca || "—")} · ${h.pct_obs !== null && h.pct_obs !== undefined ? fmtNum(h.pct_obs, 0) + "%" : "—"}</strong></div>
       </div>
 
-      ${ent.aviso ? `<div class="notice">${escapeHtml(ent.aviso)}</div>` : ""}
+      ${sent && sent.acao ? `<div class="notice"><strong>Sentinela (${escapeHtml(sent.nome || "—")}):</strong> ${escapeHtml(sent.acao)}</div>` : ""}
+      ${ent.aviso ? `<div class="notice notice-warn">${escapeHtml(ent.aviso)}</div>` : ""}
+      ${avisos.length ? `
+        <div class="notice">
+          <strong>Avisos do cálculo:</strong>
+          <ul class="avisos-list">${avisos.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
+        </div>` : ""}
 
       <h4 style="margin: 12px 0 6px; color: #1D405A;">Regiões de colheita sugeridas (20 a 70 ha)</h4>
       <div class="table-wrap">
@@ -448,6 +555,8 @@
     const lines = [
       `Cultivar: ${t.cultivar || "-"} | Ciclo: ${t.ciclo_dias || "-"} dias | Area: ${fmtNum(t.area_ha, 1)} ha`,
       `Entrada prevista: ${fmtDateBr(ent.data)} (base: ${ent.base || "-"} | dias restantes: ${ent.dias_restantes ?? "-"})`,
+      `Faixa de entrada: ${ent.faixa_ini && ent.faixa_fim ? fmtDateBr(ent.faixa_ini) + " a " + fmtDateBr(ent.faixa_fim) : "-"} | Situacao: ${fmtSituacao(t.situacao)}`,
+      `Sentinela: ${t.sentinela && t.sentinela.nome ? t.sentinela.nome + " — " + (t.sentinela.acao || "") : "-"}`,
       `Plantio: ${fmtDateBr(t.data_plantio)} | Emergencia: ${fmtDateBr(t.data_emergencia)}`,
       `Homogeneidade (NDRE): ${h.var_pct_ndre !== null && h.var_pct_ndre !== undefined ? fmtNum(h.var_pct_ndre, 1) + "%" : "-"} (amp: ${h.amp_ndre !== null ? fmtNum(h.amp_ndre, 3) : "-"} | med: ${h.med_ndre !== null ? fmtNum(h.med_ndre, 3) : "-"})`,
     ];
@@ -716,6 +825,10 @@
   function bindEvents() {
     $("btn-logout").addEventListener("click", logout);
 
+    $("input-var-sqlite").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) loadVariabilidadeSqlite(e.target.files[0]);
+      e.target.value = "";
+    });
     $("input-var-json").addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) loadVariabilidadeFile(e.target.files[0]);
       e.target.value = "";

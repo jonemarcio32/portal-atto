@@ -17,18 +17,21 @@ python -m unittest discover -s tests -v
 python -m pytest -q calculos/painel_variabilidade/tests/
 ```
 
-### 2. Gerar os dados do Painel de Variabilidade
-```powershell
-python scripts/gerar_dados_variabilidade.py `
-  --planilha Datas_plantio.xlsx `
-  --geojson "MAPA GERAL 2027.geojson" `
-  --corte 2026-12-21 `
-  --saida saida_variabilidade/variabilidade_portal.json
-```
-Se quiser incluir os polígonos no mesmo arquivo para exibir direto no mapa: adicione `--incluir-geometria`.  
-Depois, abra o Portal ATTO e clique em **Carregar dados (JSON)** na aba **Variabilidade**.
+### 2. Carregar os dados do Painel de Variabilidade (SQLite direto)
+No portal, na aba **Variabilidade**, clique em **Carregar SQLite do painel** e selecione o arquivo `.sqlite` gerado no QGIS pelo plugin `Painel de Variabilidade` (ex.: `painel_variabilidade_25-26_21-12.sqlite`):
 
-### 3. Consultar resultados do RUSLE (modo híbrido)
+- **Computador:** selecione o arquivo direto da pasta da rodada (ex.: `RODADA_21-12-26`). A leitura roda em WebAssembly (`sql.js`) em modo somente leitura, sem enviar nada para servidor e sem gravar em `localStorage`.
+- **Celular:** salve o `.sqlite` no Google Drive, OneDrive ou pasta **Downloads** do aparelho e escolha o arquivo pelo seletor do navegador. Para arquivos grandes (~150 MB), prefira fechar outras abas antes de abrir.
+- **Opção secundária (JSON):** o botão **Carregar JSON (opcional)** continua disponível caso você prefira abrir um arquivo já convertido por `scripts/sqlite_para_portal.py` ou `scripts/gerar_dados_variabilidade.py`.
+
+### 3. Testes e conferência do leitor SQLite (Node.js)
+```powershell
+npm install --no-save sql.js@1.12.0
+node --test tests/test_sqlite_loader.mjs
+node scripts/conferir_sqlite_vs_referencia.mjs
+```
+
+### 4. Consultar resultados do RUSLE (modo híbrido)
 Na aba **RUSLE**:
 - Clique em **Carregar relatório JSON** para subir `relatorio_simulacao.json` gerado no QGIS.
 - Clique em **Carregar mapas PNG** para visualizar os mapas técnicos (250 DPI).

@@ -34,6 +34,17 @@ jobs:
           python -m pytest -q tests/
           python -m pytest -q calculos/painel_variabilidade/tests/
 
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Instalar sql.js (somente para testes do leitor SQLite)
+        run: npm install --no-save sql.js@1.12.0
+
+      - name: Executar testes Node do leitor SQLite
+        run: node --test tests/test_sqlite_loader.mjs
+
   build-and-deploy:
     needs: test
     runs-on: ubuntu-latest

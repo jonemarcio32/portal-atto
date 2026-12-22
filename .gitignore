@@ -8,6 +8,9 @@
 *.tiff
 *.aux.xml
 *.gpkg
+*.sqlite
+*.sqlite3
+*.db
 *.qmd
 *.shp
 *.dbf
