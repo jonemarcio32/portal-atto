@@ -91,13 +91,18 @@
           </div>
         </div>
 
+        <div id="var-saved" class="notice notice-ok hidden">
+          <span id="var-saved-text"></span>
+          <button id="btn-var-forget" type="button" class="btn btn-ghost btn-sm">Remover do aparelho</button>
+        </div>
+
         <div id="var-load-status" class="notice hidden" role="status" aria-live="polite"></div>
 
         <div id="var-empty-state" class="empty-box">
           <h3>Nenhuma análise carregada</h3>
           <p>
             Clique em <strong>Carregar SQLite do painel</strong> e escolha o arquivo <code>.sqlite</code> gerado no QGIS
-            (ex.: <code>painel_variabilidade_25-26_21-12.sqlite</code>). O arquivo é lido no próprio navegador — nada é enviado a servidor.
+            (ex.: <code>painel_variabilidade_25-26_21-12.sqlite</code>). O arquivo é lido no próprio navegador — nada é enviado a servidor — e fica guardado neste aparelho até você carregar um mais novo.
             Na primeira vez o portal baixa o motor Python (alguns segundos).
           </p>
         </div>
@@ -110,7 +115,7 @@
         <div class="panel-header">
           <div>
             <h2 id="title-rusle">RUSLE Conservacionista</h2>
-            <p class="panel-subtitle">Modo híbrido: carregue os resultados gerados no QGIS para consultar cenários, zonas Z1–Z5, cordões, talvegues e mapas técnicos.</p>
+            <p class="panel-subtitle">Calcule aqui, no navegador, com o mesmo código do plugin RUSLE Conservacionista — ou carregue resultados já gerados no QGIS.</p>
           </div>
           <div class="panel-actions">
             <label class="btn btn-primary file-btn">
@@ -122,6 +127,50 @@
               <input id="input-rusle-png" type="file" accept="image/png,image/jpeg" multiple hidden>
             </label>
           </div>
+        </div>
+
+        <div id="rusle-calc" class="subpanel">
+          <h3>Calcular no portal</h3>
+          <p class="muted">Escolha o MDT (GeoTIFF) e o limite dos talhões (GeoJSON). Os arquivos não saem do seu aparelho. Recomendado no computador: um MDT grande usa bastante memória.</p>
+          <div class="panel-actions">
+            <label class="btn btn-secondary file-btn">
+              <span id="rusle-mdt-nome">1. Escolher MDT (.tif)</span>
+              <input id="input-rusle-mdt" type="file" accept=".tif,.tiff,image/tiff" hidden>
+            </label>
+            <label class="btn btn-secondary file-btn">
+              <span id="rusle-gj-nome">2. Escolher limites (.geojson)</span>
+              <input id="input-rusle-gj" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden>
+            </label>
+            <button id="btn-rusle-listar" type="button" class="btn btn-primary" disabled>3. Ver talhões no MDT</button>
+          </div>
+          <div id="rusle-status" class="notice hidden"></div>
+          <div id="rusle-talhoes-wrap" class="hidden">
+            <input id="rusle-busca" type="search" placeholder="Filtrar por fazenda ou talhão" class="input">
+            <div id="rusle-talhoes" class="check-list"></div>
+            <details class="subpanel">
+              <summary>Parâmetros (padrão do plugin)</summary>
+              <div class="form-grid">
+                <label>R (erosividade)<input id="rp-R" type="number" step="any" value="7500"></label>
+                <label>K (erodibilidade)<input id="rp-K" type="number" step="any" value="0.012"></label>
+                <label>C (cobertura)<input id="rp-C" type="number" step="any" value="0.15"></label>
+                <label>Grupo de solo<select id="rp-solo"><option value="0">A</option><option value="1">B</option><option value="2">C</option></select></label>
+                <label>Largura dos cordões (m)<input id="rp-cord" type="number" step="any" value="10"></label>
+                <label>Espécie<input id="rp-especie" type="text" value="Brachiaria brizantha cv. Marandu"></label>
+                <label>Limiar de fluxo (ha)<input id="rp-fluxo" type="number" step="any" value="1.5"></label>
+                <label>Faixa alto risco (m)<input id="rp-wh" type="number" step="any" value="30"></label>
+                <label>Faixa moderado (m)<input id="rp-wm" type="number" step="any" value="20"></label>
+                <label>Faixa baixo (m)<input id="rp-wl" type="number" step="any" value="10"></label>
+                <label>Zonas do cenário<input id="rp-zonas" type="text" value="1,2,3,4"></label>
+                <label>Riscos do cenário<input id="rp-riscos" type="text" value="Alto"></label>
+              </div>
+            </details>
+            <div class="panel-actions">
+              <button id="btn-rusle-rodar" type="button" class="btn btn-primary">4. Calcular RUSLE</button>
+              <span id="rusle-contagem" class="muted"></span>
+            </div>
+            <pre id="rusle-log" class="code-box hidden"></pre>
+          </div>
+          <div id="rusle-downloads" class="panel-actions hidden"></div>
         </div>
 
         <div id="rusle-empty-state" class="empty-box">
@@ -251,6 +300,8 @@
     </main>
   </div>
 
+  <script src="armazenamento.js" defer></script>
+  <script src="rusle_loader.js" defer></script>
   <script src="drive_loader.js" defer></script>
   <script src="painel_loader.js" defer></script>
   <script src="app.js" defer></script>

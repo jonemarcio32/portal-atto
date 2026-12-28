@@ -61,9 +61,11 @@ def hybrid_rgb(rgb_u8, rgb_ok, rad_u8, rad_ok, blend=0.0):
     return out, origin
 
 
-def make_panel(path, tid, rgb_u8, rgb_ok, rad_u8, rad_ok, M, cls, src, mask, ncls, info_lines, prelim=None):
+def make_panel(path, tid, rgb_u8, rgb_ok, rad_u8, rad_ok, M, cls, src, mask, ncls, info_lines, prelim=None, indices=None):
     """Painel PNG de auditoria. Devolve True se gravou (False se não há matplotlib).
-    prelim (0.28.1): {"rgb_u8", "ok", "gli", "titulo"} da imagem PRELIMINAR; ganha uma linha de painéis própria."""
+    prelim (0.28.1): {"rgb_u8", "ok", "gli", "titulo"} da imagem PRELIMINAR; ganha uma linha de painéis própria.
+    0.30.0: indices {"NDRE","NDMI","NDVI"} (composição do mapa) ganha uma linha; prelim com "controle" (CBERS: nuvem/névoa e
+    razão azul/vermelho) ganha mais uma, para conferir aerossol e nuvem."""
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -72,13 +74,19 @@ def make_panel(path, tid, rgb_u8, rgb_ok, rad_u8, rad_ok, M, cls, src, mask, ncl
     except Exception:  # noqa: BLE001
         return False
     H, W = mask.shape
-    fig, axs = plt.subplots(3 if prelim else 2, 3, figsize=(15, 14.4 if prelim else 9.6))
+    indices = {k: v for k, v in (indices or {}).items() if v is not None and np.isfinite(v[mask]).any()}
+    controle = (prelim or {}).get("controle")
+    linhas = 2 + (1 if indices else 0) + (1 if prelim else 0) + (1 if controle else 0)
+    fig, axs = plt.subplots(linhas, 3, figsize=(15, 4.8 * linhas))
+    axs = np.atleast_2d(axs)
     ax = axs.ravel()
 
-    def show(a, img, title, **kw):
-        a.imshow(img, interpolation="nearest", **kw)
-        a.set_title(title, fontsize=10)
+    def show(a, img, title, cb=None, **kw):
+        h = a.imshow(img, interpolation="nearest", **kw)
+        a.set_title(title, fontsize=10, color=("#b2182b" if str(title).startswith("!") else "black"))
         a.set_xticks([]); a.set_yticks([])
+        if cb:
+            fig.colorbar(h, ax=a, fraction=0.046, pad=0.02, label=cb)
 
     bg = np.full((H, W, 3), 235, np.uint8)
     o = bg.copy()
@@ -92,7 +100,8 @@ def make_panel(path, tid, rgb_u8, rgb_ok, rad_u8, rad_ok, M, cls, src, mask, ncl
     show(ax[1], r, "Radar falsa-cor (R=VV G=VH B=VH−VV)")
 
     Mm = np.ma.masked_where(~mask | ~np.isfinite(M), M)
-    show(ax[2], Mm, "Escore de maturação (1 = mais adiantado)", cmap="RdYlGn_r", vmin=0, vmax=1)
+    show(ax[2], Mm, "Escore de maturação (1 = mais adiantado)\n(arquivo: <id>_maturacao.tif)", cb="escore 0–1",
+         cmap="RdYlGn_r", vmin=0, vmax=1)
 
     base = ["#d73027", "#fc8d59", "#fee08b", "#91cf60", "#1a9850"]     # = estilo do plugin
     idx = [0, 4] if ncls == 2 else [int(round(i * 4.0 / (ncls - 1))) for i in range(ncls)]
@@ -111,14 +120,57 @@ def make_panel(path, tid, rgb_u8, rgb_ok, rad_u8, rad_ok, M, cls, src, mask, ncl
     ax[5].axis("off")
     ax[5].text(0.0, 1.0, "\n".join(info_lines), va="top", ha="left", fontsize=9, family="monospace",
                wrap=True)
+    k = 6
+    if indices:
+        cfg = (("NDRE", "NDRE (composição do mapa)\n<id>_ndre_composto.tif / _principal.tif"),
+               ("NDMI", "NDMI (composição do mapa)\n<id>_ndmi_composto.tif / _principal.tif"),
+               ("NDVI", "NDVI da cena principal\n<id>_ndvi.tif"))
+        for n, (nome, titulo) in enumerate(cfg):
+            a = ax[k + n]
+            v = indices.get(nome)
+            if v is None:
+                a.axis("off")
+                continue
+            vm = np.ma.masked_where(~mask | ~np.isfinite(v), v)
+            lo, hi = np.nanpercentile(v[mask & np.isfinite(v)], [2, 98])
+            show(a, vm, titulo, cb=nome, cmap="RdYlGn", vmin=lo, vmax=max(hi, lo + 1e-6))
+        k += 3
     if prelim:
         p = bg.copy()
         p[prelim["ok"]] = prelim["rgb_u8"][prelim["ok"]]
         p[~mask] = 255
-        show(ax[6], p, prelim.get("titulo") or "RGB da imagem PRELIMINAR (cinza = sem pixel limpo)")
+        show(ax[k], p, prelim.get("titulo") or "RGB da imagem PRELIMINAR (cinza = sem pixel limpo)")
         g = np.ma.masked_where(~mask | ~np.isfinite(prelim["gli"]), prelim["gli"])
-        show(ax[7], g, "GLI preliminar (escuro = mais folha)", cmap="YlGn")
-        ax[8].axis("off")
+        show(ax[k + 1], g, "NGRDI preliminar (escuro = mais folha = mais atrasado;\nclaro = menos folha = mais adiantado)",
+             cb="NGRDI", cmap="YlGn")
+        extra, nome = None, ""
+        for kk in ("ndmi", "ndvi"):
+            v = prelim.get(kk)
+            if v is not None and np.isfinite(v[mask]).any():
+                extra, nome = v, kk.upper()
+                break
+        if extra is not None:
+            ev = np.ma.masked_where(~mask | ~np.isfinite(extra), extra)
+            lo, hi = np.nanpercentile(extra[mask & np.isfinite(extra)], [2, 98])
+            show(ax[k + 2], ev, "! %s preliminar (sem correção atmosférica)" % nome, cb=nome, cmap="RdYlGn",
+                 vmin=lo, vmax=max(hi, lo + 1e-6))
+        else:
+            ax[k + 2].axis("off")
+        k += 3
+    if controle:
+        raz = np.ma.masked_where(~mask | ~np.isfinite(controle["razao"]), controle["razao"])
+        lo, hi = np.nanpercentile(controle["razao"][mask & np.isfinite(controle["razao"])], [2, 98])
+        show(ax[k], raz, "Razão azul/vermelho (névoa/aerossol = alto)", cb="B/R", cmap="magma", vmin=lo, vmax=max(hi, lo + 1e-6))
+        cm_ = np.where(controle["nuvem"], 1.0, np.nan)
+        base_g = np.ma.masked_where(~mask, np.zeros((H, W)))
+        show(ax[k + 1], base_g, "! Nuvem/névoa marcada (vermelho) — %s%% do talhão\n%s" % (controle.get("pct"), controle.get("fonte") or ""),
+             cmap="Greys", vmin=0, vmax=1)
+        ax[k + 1].imshow(np.ma.masked_invalid(cm_), cmap=ListedColormap(["#d73027"]), interpolation="nearest")
+        ax[k + 2].axis("off")
+        ax[k + 2].text(0.0, 1.0, "Conferência de nuvem e aerossol\n(heurística relativa ao talhão; os DN não são refletância):\n"
+                       "- compare com <id>_rgb_cbers_completo.tif\n  (RGB inteiro, sem tirar os pixels marcados)\n"
+                       "- <id>_cbers_nuvem.tif: 1 = marcado\n- <id>_cbers_razao_azul_vermelho.tif",
+                       va="top", ha="left", fontsize=9, family="monospace")
     fig.suptitle("Talhão %s — auditoria" % tid, fontsize=13)
     fig.tight_layout()
     fig.savefig(path, dpi=100)

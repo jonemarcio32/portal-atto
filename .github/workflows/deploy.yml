@@ -41,10 +41,10 @@ jobs:
           node-version: "20"
 
       - name: Instalar Pyodide e jsdom (somente para os testes do painel)
-        run: npm install --no-save pyodide@0.26.4 jsdom
+        run: npm install --no-save pyodide@0.26.4 jsdom fake-indexeddb
 
-      - name: Testar o painel do plugin (Pyodide = Python do plugin, jsdom = navegador simulado)
-        run: node --test tests/test_painel.mjs
+      - name: Testar painel, Drive, armazenamento do SQLite e RUSLE no navegador (Pyodide)
+        run: node --test tests/test_painel.mjs tests/test_drive.mjs tests/test_armazenamento.mjs tests/test_rusle_pyodide.mjs
 
   build-and-deploy:
     needs: test

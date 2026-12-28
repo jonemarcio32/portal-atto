@@ -1,1 +1,1 @@
-# Pacote com módulos de apoio reaproveitados intactos do plugin Painel de Variabilidade v0.28.6
+"""Motor de zonas do painel: cópia sem alterações dos cálculos do Zonas de Colheita 1.3.6."""

@@ -1,1 +1,4 @@
-# Pacote com módulos de cálculo reaproveitados intactos do plugin Painel de Variabilidade v0.28.6
+# -*- coding: utf-8 -*-
+def classFactory(iface):
+    from .plugin import PainelPlugin
+    return PainelPlugin(iface)
