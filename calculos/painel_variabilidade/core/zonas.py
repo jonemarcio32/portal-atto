@@ -96,6 +96,9 @@ def confianca_zonas(st):
         return {"nivel": "indeterminada", "pct_fora_optico": None, "limite": LIMITE_FORA_OPTICO}
     fora = round(sum(float(st.get(k) or 0) for k in ("pct_radar_cal", "pct_radar_puro", "pct_embedding",
                                                     "pct_sem_classe", "pct_rgb_prelim")), 1)
+    if st.get("prelim_forcada"):   # com a preliminar marcada, o RGB não é "falta de óptico": havia imagem tratada
+        fora = round(sum(float(st.get(k) or 0) for k in ("pct_radar_cal", "pct_radar_puro", "pct_embedding",
+                                                        "pct_sem_classe")), 1)
     rho = st.get("serie_val_rho")
     uma = len(st.get("imagens_usadas") or []) == 1
     motivos, nivel = [], "alta"
@@ -108,11 +111,20 @@ def confianca_zonas(st):
     if rho is not None and float(rho) < LIMITE_ESTABILIDADE:
         nivel = "baixa"
         motivos.append("baixa estabilidade temporal (rho %.2f, mínimo %.2f)" % (float(rho), LIMITE_ESTABILIDADE))
-    if float(st.get("pct_rgb_prelim") or 0) > 0:
+    forcada = bool(st.get("prelim_forcada"))
+    if forcada:   # 0.29.0: o usuário marcou a imagem preliminar; havia referência tratada
+        from ..motor_zonas import rgb_prelim as _rp
+        nivel = "baixa"
+        c = st.get("rgb_prelim_concord")
+        motivos.append("! imagem preliminar usada por marcação no painel (NGRDI relativo, sem correção atmosférica); "
+                       "concordância com o mapa tratado: %s (%s)" % (
+                           "sem medida" if c is None else "rho %.2f" % float(c),
+                           _rp.classe_concordancia(None if c is None else float(c))))
+    elif float(st.get("pct_rgb_prelim") or 0) > 0:
         nivel = "baixa"
         motivos.append("PRELIMINAR: %.1f%% das zonas simuladas pelo índice de área foliar RGB (sem referência tratada)"
                        % float(st["pct_rgb_prelim"]))
-    if fora > LIMITE_FORA_OPTICO:
+    if fora > LIMITE_FORA_OPTICO and not forcada:
         nivel = "baixa"
         motivos.append("%.1f%% da área sem imagem óptica (limite %d%%)" % (fora, LIMITE_FORA_OPTICO))
     return {"nivel": nivel, "pct_fora_optico": fora, "limite": LIMITE_FORA_OPTICO,
@@ -130,6 +142,12 @@ def resumo_zonas(st):
                       "embedding": g("pct_embedding"), "rgb_preliminar": g("pct_rgb_prelim"), "sem_classe": g("pct_sem_classe")},
            "confianca": confianca_zonas(st), "imagens_usadas": list(st.get("imagens_usadas") or []),
            "imagens_fora": list(st.get("imagens_fora") or [])}
+    if st.get("prelim_forcada"):   # 0.29.0: imagem preliminar marcada pelo usuário
+        from ..motor_zonas import rgb_prelim as _rp
+        c = st.get("rgb_prelim_concord")
+        out["prelim_forcada"] = {"datas": list(st.get("prelim_datas") or []), "concordancia": c,
+                                 "n": int(st.get("rgb_prelim_concord_n") or 0),
+                                 "classe": _rp.classe_concordancia(None if c is None else float(c))}
     for k in ("ancora_escolhida", "ancora_escolhida_ausente"):   # só quando o usuário escolheu a âncora (0.19.1)
         if st.get(k):
             out[k] = st[k]
@@ -157,6 +175,10 @@ def parametros_plugin(j, ano_emb, entrada, pasta, projeto, ncls=None):
         q.update(REFDIA=j["REFDIA"], SERTAU=j["TAU"], LOOKBACK=5, MINANCORA=j.get("MINANCORA", 90.0))
         if j.get("ANCORA"):  # imagem âncora escolhida pelo usuário (0.19.1); sem ela, a regra de sempre
             q["ANCORA"] = j["ANCORA"]
+    if j.get("PRELIMUSAR"):  # 0.29.0: imagem preliminar marcada no painel (só as datas marcadas)
+        q["PRELIMUSAR"] = True
+        q["RGBPRELIM"] = True
+        q["PRELIMDATAS"] = ",".join(sorted(set(j.get("PRELIMDATAS") or [])))
     if j.get("DATAS_FORA"):  # imagens retiradas pela queda de NDVI também ficam fora das zonas
         q["DATAS_FORA"] = ",".join(j["DATAS_FORA"])
     for chave in ("CLOUDP", "CSPLUS", "NUVEMFIS", "NUVNDVI", "NUVNDMI"):

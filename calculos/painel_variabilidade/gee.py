@@ -190,7 +190,7 @@ RT_COLECOES = ("LANDSAT/LC08/C02/T1_RT_TOA", "LANDSAT/LC08/C02/T1_TOA", "LANDSAT
 
 def medir_landsat_rt(ee, geojson, ponto, inicio, corte, borda=20):
     """0.27.4: cenas PRELIMINARES do Landsat 8/9 em tempo real (TOA, sem correção atmosférica), uma por data, só com o
-    índice de vegetação de RGB (GLI = (2G-R-B)/(2G+R+B)). A busca inclui o dia do corte. Máscara de nuvem/sombra/cirro pelo
+    índice de vegetação de RGB (NGRDI = (G-R)/(G+R); até 0.29.0 era o GLI, que no 1003 contrariava o mapa tratado). A busca inclui o dia do corte. Máscara de nuvem/sombra/cirro pelo
     QA_PIXEL (bits 1 a 5). Quem decide se a cena vale é core.preliminar.efetivas (some quando o HLS publica a data)."""
     from .core import preliminar
     regiao = _regiao(ee, geojson, borda)
@@ -212,7 +212,7 @@ def medir_landsat_rt(ee, geojson, ponto, inicio, corte, borda=20):
         qa = img.select("QA_PIXEL")
         ruim = qa.bitwiseAnd(62).neq(0).focalMax(radius=30, kernelType="circle", units="meters")
         b, g, r = img.select("B2"), img.select("B3"), img.select("B4")
-        gli = g.multiply(2).subtract(r).subtract(b).divide(g.multiply(2).add(r).add(b)).rename("GLI")
+        gli = g.subtract(r).divide(g.add(r)).rename("GLI")   # NGRDI = (G-R)/(G+R); o canal continua chamado GLI por dentro
         return gli.updateMask(ruim.Not()).copyProperties(img, ["system:time_start"])
 
     col = juntas.map(prep)
@@ -238,7 +238,7 @@ def medir_landsat_rt(ee, geojson, ponto, inicio, corte, borda=20):
 
 
 def medir_s2_prelim(ee, geojson, ponto, inicio, corte, borda=20):
-    """0.28.0: cenas PRELIMINARES do Sentinel-2 L1C (TOA, ainda sem a versão L2A tratada), uma por data, só com o GLI de RGB.
+    """0.28.0: cenas PRELIMINARES do Sentinel-2 L1C (TOA, ainda sem a versão L2A tratada), uma por data, só com o índice de RGB (NGRDI).
     Máscara de nuvem/cirro pelo QA60. Quem decide se a cena vale é core.preliminar.efetivas (some quando há L2A na data)."""
     from .core import preliminar
     regiao = _regiao(ee, geojson, borda)
@@ -251,10 +251,10 @@ def medir_s2_prelim(ee, geojson, ponto, inicio, corte, borda=20):
         img = ee.Image(img)
         qa = img.select("QA60")
         b, g, r = img.select("B2").divide(10000), img.select("B3").divide(10000), img.select("B4").divide(10000)
-        # QA60 sozinho deixa nuvem passar (GLI ~0 parecia lavoura adiantada): soma Cloud Score+ e azul alto demais
+        # QA60 sozinho deixa nuvem passar (índice ~0 parecia lavoura adiantada): soma Cloud Score+ e azul alto demais
         ruim = (qa.bitwiseAnd(1 << 10).neq(0).Or(qa.bitwiseAnd(1 << 11).neq(0)).Or(img.select("cs_cdf").lt(0.6))
                 .Or(b.gt(0.2)).focalMax(radius=30, kernelType="circle", units="meters"))
-        gli = g.multiply(2).subtract(r).subtract(b).divide(g.multiply(2).add(r).add(b)).rename("GLI")
+        gli = g.subtract(r).divide(g.add(r)).rename("GLI")   # NGRDI = (G-R)/(G+R); o canal continua chamado GLI por dentro
         return gli.updateMask(ruim.Not()).copyProperties(img, ["system:time_start"])
 
     col = juntas.map(prep)

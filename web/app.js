@@ -257,9 +257,10 @@
       });
       const html = await window.AttoPainel.gerar(arquivo, { onProgress: (msg) => setNotice(statusEl, msg) });
       showVariabilidadeHtml(html, arq.name);
+      const guardou = await guardarAnalise(arquivo, html, { nome: arq.name, modificadoEm: Date.parse(arq.modifiedTime) || Date.now(), origem: "drive" });
       setNotice(
         statusEl,
-        `"${arq.name}" (atualizado no Drive em ${fmtDateBr(arq.modifiedTime)}) carregado. Nada foi enviado a servidor.`,
+        `"${arq.name}" (atualizado no Drive em ${fmtDateBr(arq.modifiedTime)}) carregado.` + (guardou ? " Fica salva neste aparelho até você abrir uma mais nova." : ""),
         "ok"
       );
     } catch (err) {
@@ -269,6 +270,40 @@
     }
   }
 
+  // ---- Análise guardada no navegador (IndexedDB) até ser trocada por uma mais nova ----
+  async function guardarAnalise(arquivo, html, meta) {
+    if (!window.AttoStore) return false;
+    const ok = await window.AttoStore.salvar(arquivo, html, meta);
+    if (ok) mostrarAnaliseGuardada(meta.nome, meta.modificadoEm);
+    return ok;
+  }
+
+  function mostrarAnaliseGuardada(nome, modificadoEm) {
+    const el = $("var-saved");
+    if (!el) return;
+    el.classList.remove("hidden");
+    $("var-saved-text").textContent =
+      `Análise guardada neste aparelho: ${nome} (arquivo de ${new Date(modificadoEm).toLocaleString("pt-BR", { timeZone: "America/Cuiaba" })}). ` +
+      "Ela abre sozinha nas próximas visitas e só é trocada quando você carregar outra mais nova.";
+  }
+
+  async function restaurarVariabilidade() {
+    if (!window.AttoStore) return;
+    const salvo = await window.AttoStore.carregar();
+    if (!salvo || !salvo.html) return;
+    showVariabilidadeHtml(salvo.html, salvo.nome);
+    mostrarAnaliseGuardada(salvo.nome, salvo.modificadoEm);
+  }
+
+  async function esquecerAnalise() {
+    if (!window.confirm("Remover a análise guardada neste aparelho? O arquivo original continua onde está.")) return;
+    await window.AttoStore.apagar();
+    $("var-saved").classList.add("hidden");
+    $("var-frame").classList.add("hidden");
+    $("var-empty-state").classList.remove("hidden");
+    $("data-cutoff-bar").classList.add("hidden");
+  }
+
   async function loadVariabilidadeSqlite(file) {
     const statusEl = $("var-load-status");
     if (!window.AttoPainel || typeof window.AttoPainel.gerar !== "function") {
@@ -276,10 +311,25 @@
       return;
     }
     try {
+      const novo = { nome: file.name, modificadoEm: file.lastModified, tamanho: file.size };
+      const salvo = window.AttoStore ? await window.AttoStore.carregar() : null;
+      const decisao = window.AttoStore ? window.AttoStore.decidirSubstituicao(salvo, novo) : "substituir";
+      if (decisao === "confirmar") {
+        const quando = (ms) => new Date(ms).toLocaleString("pt-BR", { timeZone: "America/Cuiaba" });
+        const ok = window.confirm(
+          `O arquivo escolhido (${quando(file.lastModified)}) é MAIS ANTIGO que a análise guardada (${quando(salvo.modificadoEm)}).\n\nSubstituir mesmo assim?`
+        );
+        if (!ok) return;
+      }
       setNotice(statusEl, `Abrindo ${file.name}...`);
       const html = await window.AttoPainel.gerar(file, { onProgress: (msg) => setNotice(statusEl, msg) });
       showVariabilidadeHtml(html, file.name);
-      setNotice(statusEl, `"${file.name}" carregado. Nada foi enviado a servidor.`, "ok");
+      const guardou = await guardarAnalise(file, html, { nome: file.name, modificadoEm: file.lastModified, origem: "computador" });
+      setNotice(
+        statusEl,
+        `"${file.name}" carregado.` + (guardou ? " Ficou guardada neste aparelho e substitui a anterior." : " Não foi possível guardar neste navegador (modo privado ou sem espaço)."),
+        "ok"
+      );
     } catch (err) {
       setNotice(statusEl, "Erro ao abrir o SQLite: " + err.message, "error");
     }
@@ -359,6 +409,138 @@
       fig.innerHTML = `<img src="${url}" alt="${escapeHtml(file.name)}"><figcaption>${escapeHtml(file.name)}</figcaption>`;
       $("rusle-gallery").appendChild(fig);
     });
+  }
+
+
+  // ---------- RUSLE no navegador (código original do plugin via Pyodide) ----------
+  const rusleEstado = { mdt: null, geojson: null, talhoes: [] };
+
+  function rusleAviso(texto, tipo) {
+    const el = $("rusle-status");
+    el.classList.remove("hidden");
+    setNotice(el, texto, tipo || "info");
+  }
+
+  function rusleAtualizarBotoes() {
+    $("btn-rusle-listar").disabled = !(rusleEstado.mdt && rusleEstado.geojson);
+  }
+
+  function rusleDesenharLista() {
+    const filtro = ($("rusle-busca").value || "").trim().toLowerCase();
+    const caixa = $("rusle-talhoes");
+    const marcados = new Set(Array.from(caixa.querySelectorAll("input:checked")).map((i) => i.value));
+    caixa.innerHTML = "";
+    rusleEstado.talhoes.forEach((t) => {
+      const rotulo = `${t.fazenda || "(sem fazenda)"} — talhão ${t.talhao || t.idx}`;
+      if (filtro && rotulo.toLowerCase().indexOf(filtro) < 0) return;
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="checkbox" value="${t.idx}" ${marcados.has(String(t.idx)) ? "checked" : ""}> ${escapeHtml(rotulo)} <small>${t.ha_no_mdt} ha no MDT${t.ha_no_mdt + 0.5 < t.ha_total ? " (parcial)" : ""}</small>`;
+      caixa.appendChild(l);
+    });
+  }
+
+  function rusleParametros() {
+    const n = (id) => Number($(id).value);
+    return {
+      PARAM_R: n("rp-R"), PARAM_K: n("rp-K"), PARAM_C: n("rp-C"), PARAM_SOIL_GROUP: n("rp-solo"),
+      PARAM_CORD_WIDTH: n("rp-cord"), PARAM_SPECIES: $("rp-especie").value,
+      PARAM_FLOW_THRESHOLD: n("rp-fluxo"), PARAM_WIDTH_HIGH: n("rp-wh"), PARAM_WIDTH_MOD: n("rp-wm"),
+      PARAM_WIDTH_LOW: n("rp-wl"), PARAM_SCENARIO_ZONES: $("rp-zonas").value, PARAM_SCENARIO_RISKS: $("rp-riscos").value,
+    };
+  }
+
+  async function rusleListar() {
+    $("btn-rusle-listar").disabled = true;
+    rusleAviso("Lendo o MDT e os limites (a primeira vez baixa o Python do navegador, ~30 MB)...", "info");
+    try {
+      const r = await window.AttoRusle.listar(rusleEstado.mdt, rusleEstado.geojson, { onProgress: (m) => rusleAviso(m, "info") });
+      rusleEstado.talhoes = r.talhoes;
+      if (!r.talhoes.length) {
+        rusleAviso("Nenhum talhão do GeoJSON cai dentro do MDT escolhido. Confira se são da mesma região.", "error");
+        $("rusle-talhoes-wrap").classList.add("hidden");
+      } else {
+        rusleAviso(`MDT ${r.mdt.largura}×${r.mdt.altura} px (${r.mdt.resolucao_m.toFixed(2)} m, ${r.mdt.crs}). ${r.talhoes.length} talhão(ões) dentro do MDT — marque os que deseja calcular.`, "ok");
+        $("rusle-talhoes-wrap").classList.remove("hidden");
+        rusleDesenharLista();
+      }
+    } catch (err) {
+      rusleAviso("Não consegui ler os arquivos: " + err.message, "error");
+    } finally {
+      rusleAtualizarBotoes();
+    }
+  }
+
+  function baixarBytes(bytes, nome, tipo) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: tipo || "application/octet-stream" }));
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+
+  async function rusleRodar() {
+    const indices = Array.from($("rusle-talhoes").querySelectorAll("input:checked")).map((i) => Number(i.value));
+    if (!indices.length) { rusleAviso("Marque pelo menos um talhão.", "error"); return; }
+    if (indices.length > 5 && !confirm(indices.length + " talhões podem levar vários minutos e muita memória. Continuar?")) return;
+    const log = $("rusle-log");
+    log.classList.remove("hidden");
+    log.textContent = "";
+    $("btn-rusle-rodar").disabled = true;
+    $("rusle-downloads").classList.add("hidden");
+    $("rusle-downloads").innerHTML = "";
+    const inicio = Date.now();
+    rusleAviso("Calculando... isso leva cerca de 1 minuto por talhão. Não feche a aba.", "info");
+    try {
+      const r = await window.AttoRusle.executar(rusleEstado.mdt, rusleEstado.geojson, indices, rusleParametros(), {
+        onProgress: (m) => rusleAviso(m, "info"),
+        onPercent: (p) => { $("rusle-contagem").textContent = p + "%"; },
+        onLog: (nivel, m) => { log.textContent += (nivel === "aviso" ? "⚠ " : nivel === "erro" ? "✖ " : "") + m + "\n"; log.scrollTop = log.scrollHeight; },
+      });
+      const nomes = Object.keys(r.arquivos);
+      const dec = new TextDecoder("utf-8");
+      const jsons = nomes.filter((n) => /relatorio_simulacao\.json$/.test(n)).sort();
+      if (jsons.length) renderRusle(JSON.parse(dec.decode(r.arquivos[jsons[0]])));
+      $("rusle-gallery").innerHTML = "";
+      const pngs = nomes.filter((n) => /\.png$/i.test(n)).sort();
+      if (pngs.length) $("rusle-gallery-wrap").classList.remove("hidden");
+      pngs.forEach((n) => {
+        const url = URL.createObjectURL(new Blob([r.arquivos[n]], { type: "image/png" }));
+        const fig = document.createElement("figure");
+        fig.className = "gallery-item";
+        fig.innerHTML = `<img src="${url}" alt="${escapeHtml(n)}"><figcaption>${escapeHtml(n)}</figcaption>`;
+        $("rusle-gallery").appendChild(fig);
+      });
+      const dl = $("rusle-downloads");
+      dl.classList.remove("hidden");
+      const botao = (texto, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-secondary"; b.textContent = texto; b.addEventListener("click", fn); dl.appendChild(b); };
+      botao("Baixar tudo (.zip)", () => baixarBytes(r.zip, "resultado_rusle.zip", "application/zip"));
+      nomes.filter((n) => /\.gpkg$/i.test(n)).forEach((n) => botao("Baixar " + n.split("/").pop() + " (QGIS)", () => baixarBytes(r.arquivos[n], n.split("/").pop())));
+      rusleAviso(`Pronto em ${Math.round((Date.now() - inicio) / 1000)} s. Resultado abaixo; o .zip tem GeoPackage, mapas, relatório e rasters.`, "ok");
+      $("rusle-content").scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      rusleAviso("O cálculo falhou: " + err.message, "error");
+    } finally {
+      $("btn-rusle-rodar").disabled = false;
+    }
+  }
+
+  function initRusleCalculo() {
+    $("input-rusle-mdt").addEventListener("change", (e) => {
+      rusleEstado.mdt = (e.target.files && e.target.files[0]) || null;
+      $("rusle-mdt-nome").textContent = rusleEstado.mdt ? "MDT: " + rusleEstado.mdt.name : "1. Escolher MDT (.tif)";
+      $("rusle-talhoes-wrap").classList.add("hidden");
+      rusleAtualizarBotoes();
+    });
+    $("input-rusle-gj").addEventListener("change", (e) => {
+      rusleEstado.geojson = (e.target.files && e.target.files[0]) || null;
+      $("rusle-gj-nome").textContent = rusleEstado.geojson ? "Limites: " + rusleEstado.geojson.name : "2. Escolher limites (.geojson)";
+      $("rusle-talhoes-wrap").classList.add("hidden");
+      rusleAtualizarBotoes();
+    });
+    $("btn-rusle-listar").addEventListener("click", rusleListar);
+    $("rusle-busca").addEventListener("input", rusleDesenharLista);
+    $("btn-rusle-rodar").addEventListener("click", rusleRodar);
   }
 
   async function querySrtm(lat, lon) {
@@ -518,11 +700,13 @@
       $("btn-var-drive").classList.remove("hidden");
       $("btn-var-drive").addEventListener("click", loadVariabilidadeDrive);
     }
+    $("btn-var-forget").addEventListener("click", esquecerAnalise);
     $("input-var-sqlite").addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) loadVariabilidadeSqlite(e.target.files[0]);
       e.target.value = "";
     });
 
+    initRusleCalculo();
     $("input-rusle-json").addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) loadRusleJson(e.target.files[0]);
       e.target.value = "";
@@ -562,6 +746,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     initTabs();
     bindEvents();
+    restaurarVariabilidade();
     initAuth();
   });
 })();

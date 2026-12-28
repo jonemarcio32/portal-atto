@@ -39,12 +39,18 @@ Para atualizar o plugin: troque a pasta `calculos/painel_variabilidade` pelos ar
 2. Compartilhar a pasta do Drive com os 4 e-mails (leitor). Copiar o ID da pasta (o trecho final da URL `.../folders/<ID>`).
 3. No GitHub: *Settings → Secrets and variables → Actions → New secret* `DRIVE_FOLDER_ID` com esse ID; rodar o workflow de novo.
 
-### 4. Consultar resultados do RUSLE (modo híbrido)
-Na aba **RUSLE**:
-- Clique em **Carregar relatório JSON** para subir `relatorio_simulacao.json` gerado no QGIS.
-- Clique em **Carregar mapas PNG** para visualizar os mapas técnicos (250 DPI).
-- Na aba **Mapa GPS**, carregue camadas `.geojson` exportadas do QGIS e ative o **GPS** do navegador.
-- Quando não houver MDT próprio, use a seção **Consulta de elevação SRTM** (via API pública Open-Meteo Elevation).
+### 4. RUSLE Conservacionista no navegador
+Na aba **RUSLE → Calcular no portal**:
+1. Escolha o **MDT** (GeoTIFF) e o **GeoJSON** com os limites dos talhões (pode ser o mapa geral; o portal lista só os que caem dentro do MDT).
+2. Marque os talhões, ajuste os 12 parâmetros se quiser (valores padrão do plugin) e clique em **Calcular RUSLE**.
+3. Saem o relatório (cenários, zonas, cordões, talvegues), os 10 mapas técnicos, o **GeoPackage** para o QGIS e os rasters, num `.zip`.
+
+Como funciona: o `processAlgorithm` **original** do plugin (v1.0.16) roda no Pyodide. O GDAL não existe no navegador, então `web/py/osgeo/` implementa só o que o plugin usa (numpy + shapely + pyproj + contourpy). Contra o GDAL real, num talhão de 282 ha: mesmo número de cordões e talvegues e relatório com diferença menor que 0,1%. Os arquivos não saem do aparelho. Use o computador: MDT grande consome memória (iPhone pode não aguentar).
+
+Também dá para **carregar resultados prontos** do QGIS (`relatorio_simulacao.json` e PNGs), como antes.
+
+### 5. Análise do Painel de Variabilidade guardada
+O SQLite carregado (ou baixado do Drive) fica guardado no navegador (IndexedDB) com o painel já montado, e abre sozinho nas próximas visitas, até você carregar um mais novo. Carregar um arquivo mais antigo pede confirmação. O botão **Remover do aparelho** apaga. É por aparelho/navegador: para os 4 usuários verem o mesmo arquivo, use a pasta do Drive.
 
 ---
 

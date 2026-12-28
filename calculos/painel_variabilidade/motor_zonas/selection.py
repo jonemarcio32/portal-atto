@@ -36,41 +36,45 @@ def day_offset(date, start, end):
     return 0
 
 
+QUALIDADE_BOA = 0.90   # fração limpa a partir da qual uma imagem é "boa", de qualquer satélite (= MINANCORA padrão)
+
+
 def choose_optical_scene(cands, min_frac, prefer="S2", start=None, end=None):
-    """Escolhe a cena óptica de referência de um talhão.
+    """Escolhe a cena óptica principal de um talhão. 0.29.2: a QUALIDADE da imagem decide, não o satélite.
 
     cands: lista de {'date': 'YYYY-MM-DD', 'frac': fração limpa 0..1, 'sensor': 'S2'|'L8/9'}
     start/end: faixa de interesse; candidatas fora dela (na margem de busca) só entram se
-    nenhuma dentro da faixa atinge min_frac. Ordem de preferência:
-      1. dentro da faixa, frac >= min_frac -> a mais recente;
-      2. fora da faixa, frac >= min_frac -> a mais PRÓXIMA da faixa (empate -> mais recente);
-      3. nenhuma atinge min_frac -> a de maior frac (empate -> a mais próxima, depois a mais
+    nenhuma dentro da faixa atinge o mínimo. Ordem de preferência, com todos os satélites juntos:
+      1. dentro da faixa, frac >= max(0,90, min_frac) ("boa") -> a mais recente;
+      2. dentro da faixa, frac >= min_frac -> a mais recente;
+      3. fora da faixa, frac >= min_frac -> a mais PRÓXIMA da faixa (empate -> mais recente);
+      4. nenhuma atinge min_frac -> a de maior frac (empate -> a mais próxima, depois a mais
          recente), desde que frac > 0. Sem candidato: None.
-    O sensor preferido (Sentinel-2, que tem NDRE) é tentado primeiro; o outro só
-    entra se o preferido não tiver nenhuma cena com pixel limpo.
-    Sem start/end, todas contam como dentro da faixa.
-    """
+    O satélite só desempata (mesma data e mesma faixa de qualidade): fica o preferido (Sentinel-2, que
+    tem NDRE e NDMI), depois a de maior frac. Imagem sem NDRE (Landsat) segue só com o NDMI."""
     def _off(c):
         if start is None or end is None:
             return 0
         return abs(day_offset(c["date"], start, end))
 
-    def _one(pool):
-        pool = [c for c in pool if c.get("frac") is not None]
-        if not pool:
-            return None
-        ok_in = [c for c in pool if c["frac"] >= min_frac and _off(c) == 0]
-        if ok_in:
-            return max(ok_in, key=lambda c: c["date"])
-        ok = sorted([c for c in pool if c["frac"] >= min_frac],
-                    key=lambda c: c["date"], reverse=True)
-        if ok:
-            return min(ok, key=_off)
-        best = max(pool, key=lambda c: (c["frac"], -_off(c), c["date"]))
-        return best if best["frac"] > 0 else None
+    def _recente(pool):
+        return max(pool, key=lambda c: (c["date"], c.get("sensor", "S2") == prefer, c["frac"]))
 
-    first = [c for c in cands if c.get("sensor", "S2") == prefer]
-    return _one(first) or _one(cands)
+    pool = [c for c in cands if c.get("frac") is not None]
+    if not pool:
+        return None
+    boa = max(QUALIDADE_BOA, min_frac)
+    em = [c for c in pool if _off(c) == 0]
+    for lim in (boa, min_frac):
+        ok = [c for c in em if c["frac"] >= lim]
+        if ok:
+            return _recente(ok)
+    ok = [c for c in pool if c["frac"] >= min_frac]
+    if ok:
+        proxima = min(_off(c) for c in ok)
+        return _recente([c for c in ok if _off(c) == proxima])
+    best = max(pool, key=lambda c: (c["frac"], -_off(c), c["date"]))
+    return best if best["frac"] > 0 else None
 
 
 def choose_fill_scenes(cands, primary_date, min_frac=0.05, max_n=4, primary_sensor="S2",
@@ -114,8 +118,9 @@ def choose_serie_scenes(cands, end, max_n=12, min_frac=0.05, tau=7.0, ref_min_fr
                   reverse=True)
         pool = pool[:max_n]
     pool.sort(key=lambda c: (c["date"], c.get("sensor", "S2")))
+    boas = [c for c in pool if c["frac"] >= QUALIDADE_BOA]          # 0.29.2: qualidade antes de recência
     good = [c for c in pool if c["frac"] >= ref_min_frac]
-    ref = max(good or pool, key=lambda c: (c["date"], c["frac"]))
+    ref = max(boas or good or pool, key=lambda c: (c["date"], c["frac"]))
     return pool, ref
 
 

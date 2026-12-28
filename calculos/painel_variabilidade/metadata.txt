@@ -1,0 +1,11 @@
+[general]
+name=Painel de Variabilidade (prévia)
+qgisMinimumVersion=3.22
+description=Prévia de teste: variabilidade de maturação, vizinhos comparáveis, fila de alertas e regiões de colheita em um só plugin.
+about=Gera as zonas sozinho, com o cálculo do Zonas de Colheita 1.3.6, e usa a mesma regra de nuvem no número e nas zonas; não precisa dele e não o altera. Requer earthengine-api no Python do QGIS e projeto do Earth Engine. Não validado em campo.
+version=0.30.0
+author=ATTO Sementes
+email=jonemarcio.gomes@attosementes.com.br
+experimental=True
+category=Raster
+icon=resources/icon.png

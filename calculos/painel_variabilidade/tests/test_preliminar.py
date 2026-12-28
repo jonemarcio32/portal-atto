@@ -74,3 +74,12 @@ def test_estatisticas_guarda_o_sensor():
     from painel_variabilidade.core import preliminar as P
     c = P.estatisticas({"data": "2026-12-12", "GLI_count": 50, "GLI_p50": 0.1}, 100, sensor=P.SENSOR_S2)
     assert c["sensor"] == P.SENSOR_S2
+
+
+def test_indice_rgb_cai_quando_o_vermelho_sobe_e_acompanha_o_claro_mais_adiantado():
+    """0.29.1 (NGRDI): lavoura que amarela reflete mais vermelho; o índice tem de cair (claro = mais adiantado)."""
+    verde = pr.gli(0.04, 0.08, 0.07)
+    amarelando = pr.gli(0.07, 0.09, 0.07)
+    seca = pr.gli(0.12, 0.11, 0.08)
+    assert verde > amarelando > seca
+    assert abs(pr.gli(0.04, 0.08, 0.07) - (0.08 - 0.04) / (0.08 + 0.04)) < 1e-12

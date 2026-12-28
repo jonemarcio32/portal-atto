@@ -141,9 +141,9 @@ def _prior_radar_primeiro(original, ordem):
 
 
 def escolher_ancora(cenas, mask, w_ndmi, minimo):
-    """Âncora = a imagem mais recente com 'minimo'% ou mais do talhão limpo, preferindo Sentinel-2 (o Landsat só tem
-    NDMI); sem Sentinel-2 que chegue, vale a mais recente de qualquer sensor. Se nenhuma chega, a mais limpa
-    (desempate: a mais recente). Devolve (índice, sem_minimo)."""
+    """Âncora = a imagem mais recente com 'minimo'% ou mais do talhão limpo, de QUALQUER satélite (0.29.2: a
+    qualidade decide, não o sensor; o Landsat, sem NDRE, segue só com o NDMI). Na mesma data fica a que tem NDRE
+    (Sentinel-2). Se nenhuma chega, a mais limpa (desempate: a mais recente). Devolve (índice, sem_minimo)."""
     n = max(int(np.asarray(mask).sum()), 1)
     fr = []
     for i, c in enumerate(cenas):
@@ -152,8 +152,7 @@ def escolher_ancora(cenas, mask, w_ndmi, minimo):
         fr.append((100.0 * int(ok.sum()) / n, c["day"], i))
     boas = [x for x in fr if x[0] >= minimo]
     if boas:
-        s2 = [x for x in boas if "Landsat" not in str(cenas[x[2]].get("label", ""))]   # Sentinel-2 tem NDRE e NDMI
-        return max(s2 or boas, key=lambda x: (x[1], -x[2]))[2], False
+        return max(boas, key=lambda x: (x[1], "Landsat" not in str(cenas[x[2]].get("label", "")), -x[2]))[2], False
     return max(fr, key=lambda x: (x[0], x[1]))[2], True
 
 
